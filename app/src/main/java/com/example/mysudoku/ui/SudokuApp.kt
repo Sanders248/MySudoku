@@ -1,0 +1,137 @@
+package com.example.mysudoku.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
+import com.example.mysudoku.R
+import com.example.mysudoku.ui.game.GameRoute
+import com.example.mysudoku.ui.game.VictoryDialog
+import com.example.mysudoku.ui.home.HomeScreen
+import com.example.mysudoku.ui.home.NewGameSheet
+import com.example.mysudoku.ui.progress.ProgressScreen
+import kotlinx.serialization.Serializable
+
+@Serializable private data object Home : NavKey
+@Serializable private data object Play : NavKey
+@Serializable private data object Progress : NavKey
+
+@Composable
+internal fun SudokuApp(viewModel: SudokuViewModel) {
+    val observedState = viewModel.uiState.collectAsStateWithLifecycle()
+    val state = observedState.value
+    val player = state.player
+    val game = player?.game
+    val backStack = rememberNavBackStack(Home)
+    val destination = backStack.last()
+    val snackbar = remember { SnackbarHostState() }
+    val saveError = stringResource(R.string.save_failed)
+    val ready = state.newGame as? NewGameState.Ready
+
+    LaunchedEffect(player != null, game?.id, game?.victory, ready, destination) {
+        when {
+            player != null && game == null && destination == Play -> backStack.removeLastOrNull()
+            ready != null && game?.id == ready.gameId -> {
+                if (backStack.last() != Play) backStack.add(Play)
+                viewModel.onNewGameOpened(ready.gameId)
+            }
+            game?.victory != null && destination == Home -> backStack.add(Play)
+        }
+    }
+
+    LaunchedEffect(state.writeFailed) {
+        if (state.writeFailed) {
+            snackbar.showSnackbar(saveError)
+            viewModel.clearWriteFailure()
+        }
+    }
+
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { insets ->
+        Box(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)) {
+            if (state.readFailed || player == null) {
+                LoadingSave(state.readFailed, viewModel::readPlayer)
+            } else {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { backStack.removeLastOrNull() },
+                    entryProvider = { key ->
+                        NavEntry(key) {
+                            val current = observedState.value.player ?: return@NavEntry
+                            val currentGame = current.game
+                            when (key) {
+                                Home -> HomeScreen(
+                                    game = currentGame,
+                                    onResumeGame = { if (backStack.last() == Home) backStack.add(Play) },
+                                    onNewGame = viewModel::openNewGame,
+                                    onProgress = { if (backStack.last() == Home) backStack.add(Progress) },
+                                )
+                                Play -> if (currentGame != null) {
+                                    GameRoute(
+                                        game = currentGame,
+                                        viewModel = viewModel,
+                                        onBack = {
+                                            if (currentGame.victory != null) viewModel.dismissVictory(currentGame.id)
+                                            else if (backStack.last() == Play) backStack.removeLastOrNull()
+                                        },
+                                    )
+                                }
+                                Progress -> ProgressScreen(current.progress) {
+                                    if (backStack.last() == Progress) backStack.removeLastOrNull()
+                                }
+                                else -> error("Unknown destination: $key")
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    if (game?.victory != null && destination == Play && state.newGame == NewGameState.Closed) {
+        VictoryDialog(
+            game = game,
+            onNewGame = viewModel::openNewGame,
+            onHome = { viewModel.dismissVictory(game.id) },
+        )
+    }
+    if (state.newGame != NewGameState.Closed) NewGameSheet(state.newGame, viewModel)
+}
+
+@Composable
+private fun LoadingSave(failed: Boolean, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        if (!failed) CircularProgressIndicator()
+        Text(
+            text = stringResource(if (failed) R.string.load_failed else R.string.loading_save),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+        if (failed) Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+    }
+}

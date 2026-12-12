@@ -1,0 +1,67 @@
+<resources>
+    <string name="app_name">MySudoku</string>
+    <string name="new_grid">Nouvelle grille</string>
+    <string name="resume_game">Reprendre</string>
+    <string name="current_game">Partie en cours</string>
+    <string name="home">Accueil</string>
+    <string name="progress">Progression</string>
+    <string name="back">Retour</string>
+    <string name="cancel">Annuler</string>
+    <string name="undo">Annuler</string>
+    <string name="erase">Effacer</string>
+    <string name="retry">Réessayer</string>
+
+    <string name="choose_difficulty">Choisir un niveau</string>
+    <string name="difficulty_easy">Facile</string>
+    <string name="difficulty_medium">Moyen</string>
+    <string name="difficulty_hard">Difficile</string>
+    <string name="difficulty_easy_description">Déductions directes</string>
+    <string name="difficulty_medium_description">Un chiffre à placer par élimination</string>
+    <string name="difficulty_hard_description">Élimination de candidats</string>
+    <string name="replace_game_title">Remplacer la partie en cours ?</string>
+    <string name="replace_game_details">La nouvelle grille prendra sa place.</string>
+    <string name="replace_game">Remplacer</string>
+    <string name="back_to_difficulties">Revenir aux niveaux</string>
+    <string name="generating_grid">Création de la grille…</string>
+    <string name="generation_failed">La grille n’a pas pu être créée.</string>
+    <string name="loading_save">Chargement de la partie…</string>
+    <string name="load_failed">La sauvegarde n’a pas pu être ouverte.</string>
+    <string name="save_failed">Enregistrement impossible. Réessaie.</string>
+
+    <string name="cell_position">Ligne %1$d, colonne %2$d</string>
+    <string name="cell_value">Ligne %1$d, colonne %2$d, chiffre %3$d</string>
+    <string name="cell_empty">Case vide</string>
+    <string name="cell_given">Chiffre de départ</string>
+    <string name="cell_incorrect">Chiffre incorrect</string>
+    <string name="cell_correct">Chiffre correct</string>
+    <string name="game_time">Temps de jeu : %1$s</string>
+    <string name="time_minutes">%1$02d:%2$02d</string>
+    <string name="time_hours">%1$d:%2$02d:%3$02d</string>
+    <string name="time_seconds_accessibility">%1$d s</string>
+    <string name="time_minutes_accessibility">%1$d min %2$d s</string>
+    <string name="time_hours_accessibility">%1$d h %2$d min %3$d s</string>
+
+    <string name="victory_title">Grille résolue !</string>
+    <string name="new_record">Nouveau meilleur temps</string>
+    <string name="victory_achievement">Succès débloqué</string>
+    <string name="victory_summary">%1$s · %2$s</string>
+
+    <string name="grids_completed">Grilles résolues</string>
+    <string name="progress_by_difficulty">Par difficulté</string>
+    <string name="no_completed_grids">Aucune grille résolue</string>
+    <string name="best_time">Meilleur temps</string>
+    <string name="average_time">Temps moyen</string>
+    <plurals name="level_win_count">
+        <item quantity="one">%d grille résolue</item>
+        <item quantity="other">%d grilles résolues</item>
+    </plurals>
+    <string name="achievements">Succès</string>
+    <string name="first_grid">Première grille</string>
+    <string name="first_grid_description">Résoudre une grille.</string>
+    <string name="ten_grids">Dix grilles</string>
+    <string name="ten_grids_description">Résoudre dix grilles.</string>
+    <string name="all_levels">Tous les niveaux</string>
+    <string name="all_levels_description">Résoudre une grille à chaque niveau.</string>
+    <string name="achievement_amount">%1$d / %2$d</string>
+    <string name="achievement_unlocked">Débloqué</string>
+</resources>

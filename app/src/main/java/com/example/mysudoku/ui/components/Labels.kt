@@ -1,0 +1,55 @@
+package com.example.mysudoku.ui.components
+
+import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.example.mysudoku.R
+import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.Difficulty
+
+@get:StringRes
+internal val Difficulty.titleResource: Int get() = when (this) {
+    Difficulty.EASY -> R.string.difficulty_easy
+    Difficulty.MEDIUM -> R.string.difficulty_medium
+    Difficulty.HARD -> R.string.difficulty_hard
+}
+
+@get:StringRes
+internal val Difficulty.descriptionResource: Int get() = when (this) {
+    Difficulty.EASY -> R.string.difficulty_easy_description
+    Difficulty.MEDIUM -> R.string.difficulty_medium_description
+    Difficulty.HARD -> R.string.difficulty_hard_description
+}
+
+@get:StringRes
+internal val Achievement.titleResource: Int get() = when (this) {
+    Achievement.FIRST_GRID -> R.string.first_grid
+    Achievement.TEN_GRIDS -> R.string.ten_grids
+    Achievement.ALL_LEVELS -> R.string.all_levels
+}
+
+@get:StringRes
+internal val Achievement.descriptionResource: Int get() = when (this) {
+    Achievement.FIRST_GRID -> R.string.first_grid_description
+    Achievement.TEN_GRIDS -> R.string.ten_grids_description
+    Achievement.ALL_LEVELS -> R.string.all_levels_description
+}
+
+@Composable
+internal fun durationLabel(millis: Long, spoken: Boolean = false): String {
+    val totalSeconds = millis / 1_000
+    val hours = totalSeconds / 3_600
+    val minutes = totalSeconds / 60 % 60
+    val seconds = totalSeconds % 60
+    return if (spoken) {
+        when {
+            hours > 0 -> stringResource(R.string.time_hours_accessibility, hours, minutes, seconds)
+            minutes > 0 -> stringResource(R.string.time_minutes_accessibility, minutes, seconds)
+            else -> stringResource(R.string.time_seconds_accessibility, seconds)
+        }
+    } else if (hours > 0) {
+        stringResource(R.string.time_hours, hours, minutes, seconds)
+    } else {
+        stringResource(R.string.time_minutes, minutes, seconds)
+    }
+}

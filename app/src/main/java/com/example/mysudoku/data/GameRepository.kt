@@ -1,0 +1,43 @@
+package com.example.mysudoku.data
+
+import androidx.datastore.core.DataStore
+import com.example.mysudoku.domain.GameSession
+import com.example.mysudoku.domain.PlayerProgress
+import kotlinx.coroutines.flow.Flow
+
+internal class GameRepository(private val store: DataStore<PlayerData>) {
+    val data: Flow<PlayerData> = store.data
+
+    suspend fun replaceGame(expectedId: String?, game: GameSession): Boolean {
+        val saved = store.updateData { current ->
+            if (current.game?.id == expectedId) current.copy(game = game) else current
+        }
+        return saved.game?.id == game.id
+    }
+
+    suspend fun play(gameId: String, elapsedMillis: Long, move: (GameSession) -> GameSession) {
+        store.updateData { it.play(gameId, elapsedMillis, move) }
+    }
+
+    suspend fun checkpoint(gameId: String, elapsedMillis: Long) {
+        store.updateData { current ->
+            val game = current.game
+            if (game?.id == gameId && game.victory == null && elapsedMillis > game.elapsedMillis) {
+                current.copy(game = game.copy(elapsedMillis = elapsedMillis))
+            } else {
+                current
+            }
+        }
+    }
+
+    suspend fun dismissVictory(gameId: String) {
+        store.updateData { current ->
+            if (current.game?.id == gameId && current.game.victory != null) current.copy(game = null) else current
+        }
+    }
+}
+
+internal data class PlayerData(
+    val game: GameSession? = null,
+    val progress: PlayerProgress = PlayerProgress(),
+)
