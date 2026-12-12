@@ -1,0 +1,130 @@
+package com.example.mysudoku.data
+
+import androidx.datastore.core.DataStoreFactory
+import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.Difficulty
+import com.example.mysudoku.domain.GameSession
+import com.example.mysudoku.domain.PlayerProgress
+import com.example.mysudoku.domain.Puzzle
+import com.example.mysudoku.domain.SudokuGrid
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class GameRepositoryTest {
+    @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun fixedCellsAndUndoSurviveReload() = runBlocking {
+        val file = File(folder.root, "game.json")
+        val game = gameWithOneEmptyCell()
+        withRepository(file) { repository ->
+            assertTrue(repository.replaceGame(expectedId = null, game))
+            repository.play(game.id, 100) { it.enterDigit(1, 8) }
+            repository.play(game.id, 200) { it.enterDigit(0, 8) }
+            assertTrue(checkNotNull(repository.data.first().game).isIncorrect(0))
+            repository.play(game.id, 300) { it.enterDigit(0, 0) }
+            repository.checkpoint(game.id, 1_750)
+            repository.checkpoint(game.id, 1_500)
+        }
+        withRepository(file) { repository ->
+            val loaded = checkNotNull(repository.data.first().game)
+            assertEquals(1_750L, loaded.elapsedMillis)
+            assertEquals(3, loaded.board[1])
+            assertEquals(0, loaded.board[0])
+            assertEquals(2, loaded.moves.size)
+            repository.play(game.id, 2_000, GameSession::undo)
+            val restored = checkNotNull(repository.data.first().game)
+            assertEquals(8, restored.board[0])
+            assertTrue(restored.isIncorrect(0))
+        }
+    }
+
+    @Test
+    fun concurrentCompletionAndReloadCountOneVictory() = runBlocking {
+        val file = File(folder.root, "game.json")
+        val game = gameWithOneEmptyCell()
+        withRepository(file) { repository ->
+            repository.replaceGame(expectedId = null, game)
+            val first = async { repository.play(game.id, 6_000) { it.enterDigit(0, 5) } }
+            val second = async { repository.play(game.id, 6_000) { it.enterDigit(0, 5) } }
+            first.await()
+            second.await()
+        }
+        withRepository(file) { repository ->
+            repository.checkpoint(game.id, 12_000)
+            repository.play(game.id, 12_000) { it.enterDigit(0, 5) }
+            val saved = repository.data.first()
+            val victory = checkNotNull(saved.game?.victory)
+            assertEquals(1, saved.progress.completed)
+            assertEquals(6_000L, saved.game.elapsedMillis)
+            assertEquals(6_000L, saved.progress[Difficulty.EASY].bestMillis)
+            assertTrue(victory.newRecord)
+            assertEquals(listOf(Achievement.FIRST_GRID), victory.unlocked)
+        }
+    }
+
+    @Test
+    fun staleReplacementAndEditsLeaveTheCurrentGameIntact() = runBlocking {
+        withRepository(File(folder.root, "game.json")) { repository ->
+            val game = gameWithOneEmptyCell()
+            val next = game.copy(id = "next")
+            repository.replaceGame(expectedId = null, game)
+            assertTrue(repository.replaceGame(expectedId = game.id, next))
+            assertFalse(repository.replaceGame(expectedId = game.id, game.copy(id = "stale")))
+            repository.play(game.id, 500) { it.enterDigit(0, 5) }
+            assertEquals(PlayerData(game = next), repository.data.first())
+        }
+    }
+
+    @Test
+    fun progressComputesRecordsAveragesAndAchievements() {
+        var progress = PlayerProgress().record(Difficulty.EASY, 7_000).record(Difficulty.EASY, 3_000)
+        assertEquals(3_000L, progress[Difficulty.EASY].bestMillis)
+        assertEquals(5_000L, progress[Difficulty.EASY].averageMillis)
+        assertFalse(progress.unlocked(Achievement.ALL_LEVELS))
+        progress = progress.record(Difficulty.MEDIUM, 8_000).record(Difficulty.HARD, 9_000)
+        assertTrue(progress.unlocked(Achievement.ALL_LEVELS))
+        repeat(6) { progress = progress.record(Difficulty.EASY, 5_000) }
+        assertTrue(progress.unlocked(Achievement.TEN_GRIDS))
+    }
+
+    @Test
+    fun incorrectDigitIsFlaggedEvenWhenItDoesNotDuplicateAGiven() {
+        val solution = SudokuGrid.parse("534128796619475382782639154953267418271984635846351927165843279328796541497512863")
+        val givens = SudokuGrid.parse("500128090610075000002000000950007008071004600000301900105043070300090501097500803")
+        val game = GameSession("test", Puzzle(Difficulty.MEDIUM, givens, solution)).enterDigit(1, 4)
+        assertTrue(game.isIncorrect(1))
+        assertEquals(4, game.board[1])
+    }
+
+    private fun gameWithOneEmptyCell(): GameSession {
+        val solution = SudokuGrid.parse("534128796619475382782639154953267418271984635846351927165843279328796541497512863")
+        return GameSession("test", Puzzle(Difficulty.EASY, solution.withDigit(0, 0), solution))
+    }
+
+    private suspend fun withRepository(file: File, block: suspend (GameRepository) -> Unit) {
+        val job = SupervisorJob()
+        val store = DataStoreFactory.create(
+            serializer = PlayerDataSerializer,
+            scope = CoroutineScope(Dispatchers.IO + job),
+            produceFile = { file },
+        )
+        try {
+            block(GameRepository(store))
+        } finally {
+            job.cancelAndJoin()
+        }
+    }
+}
