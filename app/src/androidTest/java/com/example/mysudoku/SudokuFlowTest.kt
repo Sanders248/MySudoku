@@ -129,6 +129,43 @@ class SudokuFlowTest {
     }
 
     @Test
+    fun editsNotesAndRevealsAnExplanationWithoutFillingTheCell() {
+        launchGame()
+        tap(R.string.new_grid)
+        tap(R.string.play)
+        waitForBoard()
+        val notes = compose.activity.getString(R.string.cell_notes, 1, 1, "3, 5")
+        val cell = compose.onNodeWithTag("cell_0")
+
+        tap(R.string.notes_mode)
+        compose.onNodeWithText(string(R.string.notes_mode)).assertIsSelected()
+        compose.onNodeWithTag("digit_3").performClick().assertIsSelected()
+        compose.onNodeWithTag("digit_5").performClick().assertIsSelected()
+        cell.assertContentDescriptionEquals(notes)
+
+        tap(R.string.erase)
+        cell.assertContentDescriptionEquals(compose.activity.getString(R.string.cell_position, 1, 1))
+        tap(R.string.undo)
+        cell.assertContentDescriptionEquals(notes)
+
+        tap(R.string.notes_mode)
+        compose.onNodeWithTag("digit_5").performClick()
+        assertCellState(0, R.string.cell_correct)
+        tap(R.string.undo)
+        cell.assertContentDescriptionEquals(notes)
+
+        tap(R.string.game_hint)
+        val targetState = compose.activity.getString(R.string.hint_target_cell, string(R.string.cell_empty))
+        assertCellState(0, targetState)
+        compose.onNodeWithText(string(R.string.hint_observe)).assertIsDisplayed()
+        tap(R.string.hint_explain)
+        val coordinates = compose.activity.getString(R.string.hint_coordinates, 1, 1)
+        val explanation = compose.activity.getString(R.string.hint_single_candidate_message, coordinates, "5")
+        compose.onNodeWithText(explanation).assertIsDisplayed()
+        cell.assertContentDescriptionEquals(notes)
+    }
+
+    @Test
     fun selectsTheNewLevelsWithIndependentAids() {
         launchGame()
         tap(R.string.new_grid)

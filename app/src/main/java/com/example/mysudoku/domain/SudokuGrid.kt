@@ -59,6 +59,7 @@ internal fun rowOf(cell: Int): Int = cell / GRID_SIZE
 internal fun columnOf(cell: Int): Int = cell % GRID_SIZE
 internal fun boxOf(cell: Int): Int = rowOf(cell) / BOX_SIZE * BOX_SIZE + columnOf(cell) / BOX_SIZE
 internal fun digitBit(digit: Int): Int = 1 shl (digit - 1)
+internal fun digitsIn(mask: Int): List<Int> = (1..GRID_SIZE).filter { mask and digitBit(it) != 0 }
 
 internal val rows = List(GRID_SIZE) { row -> IntArray(GRID_SIZE) { row * GRID_SIZE + it } }
 internal val columns = List(GRID_SIZE) { column -> IntArray(GRID_SIZE) { it * GRID_SIZE + column } }

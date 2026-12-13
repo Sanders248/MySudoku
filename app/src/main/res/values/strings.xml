@@ -9,6 +9,8 @@
     <string name="cancel">Annuler</string>
     <string name="undo">Annuler</string>
     <string name="erase">Effacer</string>
+    <string name="notes_mode">Notes</string>
+    <string name="game_hint">Indice</string>
     <string name="retry">Réessayer</string>
 
     <string name="appearance">Apparence</string>
@@ -47,6 +49,7 @@
 
     <string name="cell_position">Ligne %1$d, colonne %2$d</string>
     <string name="cell_value">Ligne %1$d, colonne %2$d, chiffre %3$d</string>
+    <string name="cell_notes">Ligne %1$d, colonne %2$d, notes %3$s</string>
     <string name="cell_empty">Case vide</string>
     <string name="cell_given">Case de départ</string>
     <string name="cell_incorrect">Saisie incorrecte</string>
@@ -59,6 +62,36 @@
     <string name="time_seconds_accessibility">%1$d s</string>
     <string name="time_minutes_accessibility">%1$d min %2$d s</string>
     <string name="time_hours_accessibility">%1$d h %2$d min %3$d s</string>
+
+    <string name="hint_observe">Observe les cases surlignées. La déduction concerne les cases encadrées.</string>
+    <string name="hint_explain">Voir l’explication</string>
+    <string name="hint_next">Étape suivante</string>
+    <string name="hint_close">Fermer</string>
+    <string name="hint_step_count">Étape %1$d / %2$d</string>
+    <string name="hint_source_cell">%1$s. À examiner pour l’indice.</string>
+    <string name="hint_target_cell">%1$s. Case concernée par l’indice.</string>
+    <string name="hint_coordinates">ligne %1$d, colonne %2$d</string>
+    <string name="hint_row">la ligne %1$d</string>
+    <string name="hint_column">la colonne %1$d</string>
+    <string name="hint_box">le bloc %1$d</string>
+    <string name="hint_single_candidate">Candidat unique</string>
+    <string name="hint_single_candidate_message">Pour la case %1$s, les valeurs déjà posées dans sa ligne, sa colonne et son bloc éliminent tous les candidats sauf %2$s.</string>
+    <string name="hint_single_candidate_after">Après les éliminations précédentes, il ne reste que %2$s pour la case %1$s.</string>
+    <string name="hint_single_position">Emplacement unique</string>
+    <string name="hint_single_position_message">Dans %1$s, la valeur %2$s n’a qu’une seule place possible parmi les candidats restants, à la case %3$s.</string>
+    <string name="hint_pointing">Candidats alignés</string>
+    <string name="hint_pointing_message">Dans le bloc %1$d, les seules cases où placer %2$s sont toutes sur %3$s. Tu peux retirer cette valeur des cases encadrées hors du bloc.</string>
+    <string name="hint_naked_pair">Paire nue</string>
+    <string name="hint_naked_pair_message">Deux cases de l’ensemble surligné ont exactement les mêmes candidats (%1$s). Ces valeurs leur sont réservées. Tu peux les retirer des autres cases encadrées dans %2$s.</string>
+    <string name="hint_hidden_pair">Paire cachée</string>
+    <string name="hint_hidden_pair_message">Dans %1$s, les valeurs %2$s ne peuvent se trouver que dans ces deux cases. Tu peux y retirer tous les autres candidats.</string>
+    <string name="hint_x_wing">X-Wing</string>
+    <string name="hint_x_wing_rows">Sur les lignes %2$d et %3$d, la valeur %1$s n’a que deux positions possibles, aux mêmes colonnes %4$d et %5$d. Tu peux la retirer des autres cases encadrées de ces deux colonnes.</string>
+    <string name="hint_x_wing_columns">Dans les colonnes %4$d et %5$d, la valeur %1$s n’a que deux positions possibles, aux mêmes lignes %2$d et %3$d. Tu peux la retirer des autres cases encadrées de ces deux lignes.</string>
+    <string name="hint_incorrect_title">Saisie à corriger</string>
+    <string name="hint_incorrect_message">Corrige d’abord la case %1$s. Cette saisie fausse les candidats de sa ligne, de sa colonne et de son bloc.</string>
+    <string name="hint_unavailable_title">Indice indisponible</string>
+    <string name="hint_unavailable_message">Les techniques disponibles n’ont donné aucune déduction pour cette position.</string>
 
     <string name="victory_title">Grille résolue !</string>
     <string name="new_record">Nouveau meilleur temps</string>

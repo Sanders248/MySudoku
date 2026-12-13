@@ -13,6 +13,9 @@ import com.example.mysudoku.domain.GameAids
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.PuzzleGenerator
 import com.example.mysudoku.domain.SudokuGenerator
+import com.example.mysudoku.domain.SudokuGrid
+import com.example.mysudoku.domain.SudokuHint
+import com.example.mysudoku.domain.findHint
 import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -161,7 +164,23 @@ internal class SudokuViewModel(
 
     fun enterDigit(gameId: String, cell: Int, digit: Int) = play(gameId) { it.enterDigit(cell, digit) }
 
+    fun enterNote(gameId: String, cell: Int, digit: Int) = play(gameId) { it.enterNote(cell, digit) }
+
     fun undo(gameId: String) = play(gameId, GameSession::undo)
+
+    suspend fun requestHint(gameId: String, board: SudokuGrid): SudokuHint? {
+        val game = _uiState.value.player?.game?.takeIf { it.id == gameId && it.board == board && it.victory == null }
+            ?: return null
+        val hint = withContext(generationDispatcher) { game.findHint() }
+        if (hint !is SudokuHint.Steps) return hint
+
+        return try {
+            if (repository.markHintUsed(gameId, board)) hint else null
+        } catch (_: IOException) {
+            _uiState.update { it.copy(writeFailed = true) }
+            null
+        }
+    }
 
     fun dismissVictory(gameId: String) = save { repository.dismissVictory(gameId) }
 

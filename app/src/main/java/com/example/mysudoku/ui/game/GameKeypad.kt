@@ -1,5 +1,6 @@
 package com.example.mysudoku.ui.game
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,15 +24,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.EMPTY_CELL
+import com.example.mysudoku.domain.digitBit
 import com.example.mysudoku.ui.themes.BoardSymbol
 import com.example.mysudoku.ui.themes.boardSwatchColor
 import com.example.mysudoku.ui.themes.boardSymbolName
+import com.example.mysudoku.ui.themes.swatchInk
 
 @Composable
 internal fun GameKeypad(
@@ -40,11 +44,14 @@ internal fun GameKeypad(
     canErase: Boolean,
     canUndo: Boolean,
     completedDigits: Set<Int>,
+    notesMode: Boolean,
+    notes: Int,
     onDigit: (Int) -> Unit,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val completedDescription = stringResource(R.string.digit_completed)
+    val colors = MaterialTheme.colorScheme
     BoxWithConstraints(modifier.widthIn(max = 496.dp).fillMaxWidth()) {
         val numbers = when {
             maxWidth >= 480.dp -> listOf(1..9)
@@ -57,7 +64,8 @@ internal fun GameKeypad(
                     if (row.count() == 4) Box(Modifier.weight(0.5f))
                     for (digit in row) {
                         val completed = digit in completedDigits
-                        val enabled = canEnter && !completed
+                        val marked = notesMode && notes and digitBit(digit) != 0
+                        val enabled = canEnter && (!completed || marked)
                         val label = if (theme == BoardTheme.NUMBERS) null else boardSymbolName(theme, digit)
                         val swatch = if (theme == BoardTheme.COLORS) boardSwatchColor(digit) else null
                         FilledTonalButton(
@@ -65,18 +73,23 @@ internal fun GameKeypad(
                             enabled = enabled,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("digit_$digit")
                                 .semantics {
-                                    if (completed) stateDescription = completedDescription
+                                    if (completed && !marked) stateDescription = completedDescription
+                                    if (notesMode) selected = marked
                                     if (label != null) contentDescription = label
                                 },
                             shape = RoundedCornerShape(12.dp),
+                            border = if (marked) BorderStroke(2.dp, swatch?.let(::swatchInk) ?: colors.primary) else null,
                             contentPadding = PaddingValues(horizontal = 0.dp),
-                            colors = if (swatch == null) {
-                                ButtonDefaults.filledTonalButtonColors()
-                            } else {
-                                ButtonDefaults.filledTonalButtonColors(
+                            colors = when {
+                                swatch != null -> ButtonDefaults.filledTonalButtonColors(
                                     containerColor = swatch,
-                                    disabledContainerColor = lerp(swatch, MaterialTheme.colorScheme.surfaceContainerHigh, 0.8f),
+                                    disabledContainerColor = lerp(swatch, colors.surfaceContainerHigh, 0.8f),
                                 )
+                                marked -> ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = colors.primaryContainer,
+                                    contentColor = colors.onPrimaryContainer,
+                                )
+                                else -> ButtonDefaults.filledTonalButtonColors()
                             },
                         ) {
                             if (swatch == null) {

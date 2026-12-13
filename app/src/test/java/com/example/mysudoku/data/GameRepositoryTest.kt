@@ -10,6 +10,7 @@ import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.PlayerProgress
 import com.example.mysudoku.domain.Puzzle
 import com.example.mysudoku.domain.SudokuGrid
+import com.example.mysudoku.domain.digitsIn
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,46 @@ import org.junit.rules.TemporaryFolder
 
 class GameRepositoryTest {
     @get:Rule val folder = TemporaryFolder()
+
+    @Test
+    fun savesNotesAndRestoresThemFromUndoAfterReload() = runBlocking {
+        val file = File(folder.root, "notes.json")
+        val game = gameWithOneEmptyCell().let {
+            val givens = it.board.withDigit(1, 0)
+            it.copy(puzzle = it.puzzle.copy(givens = givens), board = givens)
+        }
+        withRepository(file) { repository ->
+            repository.replaceGame(expectedId = null, game)
+            repository.play(game.id, 100) { it.enterNote(0, 3).enterNote(0, 5).enterNote(1, 3).enterDigit(0, 5) }
+        }
+        withRepository(file) { repository ->
+            val filled = checkNotNull(repository.data.first().game)
+            assertEquals(0, filled.notesAt(0))
+            assertEquals(listOf(3), digitsIn(filled.notesAt(1)))
+            repository.play(game.id, 200, GameSession::undo)
+            val restored = checkNotNull(repository.data.first().game)
+            assertEquals(0, restored.board[0])
+            assertEquals(listOf(3, 5), digitsIn(restored.notesAt(0)))
+        }
+    }
+
+    @Test
+    fun recordsExplainedHintsAsAssistanceEvenAfterReload() = runBlocking {
+        val file = File(folder.root, "hint.json")
+        val game = gameWithOneEmptyCell().copy(aids = GameAids(highlightRelatedCells = false))
+        withRepository(file) { repository ->
+            repository.replaceGame(expectedId = null, game)
+            assertFalse(repository.markHintUsed(game.id, game.board.withDigit(0, 7)))
+            assertTrue(repository.markHintUsed(game.id, game.board))
+        }
+        withRepository(file) { repository ->
+            assertEquals(true, repository.data.first().game?.usedHint)
+            repository.play(game.id, 1_000) { it.enterDigit(0, 5) }
+            val progress = repository.data.first().progress
+            assertEquals(1, progress.winsWithAids)
+            assertEquals(0, progress.winsWithoutAids)
+        }
+    }
 
     @Test
     fun fixedCellsAndUndoSurviveReload() = runBlocking {

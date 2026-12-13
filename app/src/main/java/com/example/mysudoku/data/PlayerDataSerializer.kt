@@ -5,6 +5,7 @@ import androidx.datastore.core.Serializer
 import com.example.mysudoku.domain.Achievement
 import com.example.mysudoku.domain.AchievementSuggestion
 import com.example.mysudoku.domain.AppAppearance
+import com.example.mysudoku.domain.ALL_DIGITS
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.CELL_COUNT
 import com.example.mysudoku.domain.Difficulty
@@ -23,7 +24,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 8
+private const val FORMAT_VERSION = 9
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -126,6 +127,8 @@ private data class SavedGame(
     val highlightMatchingDigits: Boolean = false,
     val disableCompletedDigits: Boolean = false,
     val highlightRelatedCells: Boolean = true,
+    val notes: Map<Int, Int> = emptyMap(),
+    val usedHint: Boolean = false,
 ) {
     constructor(game: GameSession) : this(
         id = game.id,
@@ -133,12 +136,14 @@ private data class SavedGame(
         givens = game.puzzle.givens.encoded,
         solution = game.puzzle.solution.encoded,
         board = game.board.encoded,
-        moves = game.moves.map { SavedMove(it.cell, it.previousDigit) },
+        moves = game.moves.map { SavedMove(it.cell, it.previousDigit, it.previousNotes) },
         elapsedMillis = game.elapsedMillis,
         victory = game.victory?.let { SavedVictory(it.newRecord, it.unlocked.map(Achievement::id)) },
         highlightMatchingDigits = game.aids.highlightMatchingDigits,
         disableCompletedDigits = game.aids.disableCompletedDigits,
         highlightRelatedCells = game.aids.highlightRelatedCells,
+        notes = game.notes,
+        usedHint = game.usedHint,
     )
 
     fun toSession(): GameSession {
@@ -146,12 +151,13 @@ private data class SavedGame(
         val current = SudokuGrid.parse(board)
         require(id.isNotBlank() && elapsedMillis >= 0 && moves.size <= UNDO_LIMIT)
         require((0 until CELL_COUNT).all { puzzle.givens[it] == EMPTY_CELL || puzzle.givens[it] == current[it] })
+        require(notes.all { (cell, mask) -> cell in 0 until CELL_COUNT && current[cell] == EMPTY_CELL && mask in 1..ALL_DIGITS })
         require((victory != null) == (current == puzzle.solution))
         return GameSession(
             id = id,
             puzzle = puzzle,
             board = current,
-            moves = moves.map { Move(it.cell, it.previousDigit) },
+            moves = moves.map { Move(it.cell, it.previousDigit, it.previousNotes) },
             elapsedMillis = elapsedMillis,
             victory = victory?.let { Victory(it.newRecord, it.unlocked.map(Achievement::fromId)) },
             aids = GameAids(
@@ -159,12 +165,14 @@ private data class SavedGame(
                 disableCompletedDigits = disableCompletedDigits,
                 highlightRelatedCells = highlightRelatedCells,
             ),
+            notes = notes,
+            usedHint = usedHint,
         )
     }
 }
 
 @Serializable
-private data class SavedMove(val cell: Int, val previousDigit: Int)
+private data class SavedMove(val cell: Int, val previousDigit: Int, val previousNotes: Int = 0)
 
 @Serializable
 private data class SavedVictory(val newRecord: Boolean, val unlocked: List<String>)

@@ -19,7 +19,9 @@ internal fun PlayerData.play(
 
     val difficulty = updated.puzzle.difficulty
     val oldBest = progress[difficulty].bestMillis
-    val nextProgress = progress.record(difficulty, updated.elapsedMillis, assisted = updated.aids.anyEnabled, theme = theme)
+    val nextProgress = progress.record(
+        difficulty, updated.elapsedMillis, assisted = updated.aids.anyEnabled || updated.usedHint, theme = theme,
+    )
     val victory = Victory(
         newRecord = oldBest == null || updated.elapsedMillis < oldBest,
         unlocked = Achievement.entries.filter { !progress.unlocked(it) && nextProgress.unlocked(it) },

@@ -6,6 +6,7 @@ import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.PlayerProgress
+import com.example.mysudoku.domain.SudokuGrid
 import com.example.mysudoku.domain.suggestAchievement
 import kotlinx.coroutines.flow.Flow
 
@@ -36,6 +37,18 @@ internal class GameRepository(private val store: DataStore<PlayerData>) {
 
     suspend fun play(gameId: String, elapsedMillis: Long, move: (GameSession) -> GameSession) {
         store.updateData { it.play(gameId, elapsedMillis, move) }
+    }
+
+    suspend fun markHintUsed(gameId: String, board: SudokuGrid): Boolean {
+        val saved = store.updateData { current ->
+            val game = current.game
+            if (game?.id == gameId && game.board == board && game.victory == null && !game.usedHint) {
+                current.copy(game = game.copy(usedHint = true))
+            } else {
+                current
+            }
+        }.game
+        return saved?.id == gameId && saved.board == board && saved.victory == null && saved.usedHint
     }
 
     suspend fun checkpoint(gameId: String, elapsedMillis: Long) {

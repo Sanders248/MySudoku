@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.BoardTheme
+import com.example.mysudoku.domain.digitsIn
 
 @Composable
 internal fun boardSymbolName(theme: BoardTheme, digit: Int): String = when (theme) {
@@ -38,6 +39,10 @@ internal fun boardSymbolName(theme: BoardTheme, digit: Int): String = when (them
     BoardTheme.SHAPES -> stringResource(swatches[digit - 1].shapeName)
     BoardTheme.COLORS -> stringResource(swatches[digit - 1].colorName)
 }
+
+@Composable
+internal fun boardSymbolNames(theme: BoardTheme, mask: Int): String =
+    digitsIn(mask).map { boardSymbolName(theme, it) }.joinToString(", ")
 
 @Composable
 internal fun BoardSymbol(
