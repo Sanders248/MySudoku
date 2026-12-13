@@ -97,7 +97,7 @@
     <string name="new_record">Nouveau meilleur temps</string>
     <plurals name="victory_achievements">
         <item quantity="one">Succès débloqué</item>
-        <item quantity="other">Succès débloqués</item>
+        <item quantity="other">%d succès débloqués</item>
     </plurals>
     <string name="victory_summary">%1$s · %2$s</string>
 

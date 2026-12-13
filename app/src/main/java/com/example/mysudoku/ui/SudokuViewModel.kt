@@ -38,6 +38,7 @@ internal data class SudokuUiState(
     val writeFailed: Boolean = false,
     val newGame: NewGameState = NewGameState.Closed,
     val newGameOptions: NewGameOptions = NewGameOptions(),
+    val celebrationGameId: String? = null,
 )
 
 internal data class NewGameOptions(
@@ -87,7 +88,15 @@ internal class SudokuViewModel(
             repository.data.catch { error ->
                 if (error !is IOException) throw error
                 _uiState.update { it.copy(readFailed = true) }
-            }.collect { player -> _uiState.update { it.copy(player = player) } }
+            }.collect { player ->
+                _uiState.update { state ->
+                    val previous = state.player?.game
+                    val celebration = player.game?.takeIf { it.victory != null }?.id?.takeIf { id ->
+                        id == state.celebrationGameId || (previous?.id == id && previous.victory == null)
+                    }
+                    state.copy(player = player, celebrationGameId = celebration)
+                }
+            }
         }
     }
 

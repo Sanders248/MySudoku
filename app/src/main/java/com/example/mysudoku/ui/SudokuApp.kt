@@ -146,9 +146,11 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
         }
     }
 
-    if (game?.victory != null && destination == Play && state.newGame == NewGameState.Closed) {
+    if (game?.victory != null && destination == Play) {
         VictoryDialog(
             game = game,
+            visible = state.newGame == NewGameState.Closed,
+            playCelebration = state.celebrationGameId == game.id,
             onNewGame = { viewModel.openNewGame() },
             onHome = { viewModel.dismissVictory(game.id) },
         )

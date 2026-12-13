@@ -18,6 +18,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,6 +33,8 @@ import com.example.mysudoku.data.GameRepository
 import com.example.mysudoku.data.PlayerDataSerializer
 import com.example.mysudoku.domain.Achievement
 import com.example.mysudoku.domain.BoardTheme
+import com.example.mysudoku.domain.Difficulty
+import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.Puzzle
 import com.example.mysudoku.domain.PuzzleGenerator
 import com.example.mysudoku.domain.SudokuGrid
@@ -47,6 +50,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -83,6 +87,9 @@ class SudokuFlowTest {
         compose.onNodeWithTag("cell_1").performClick()
         compose.onNodeWithTag("digit_3").performClick()
         compose.onNodeWithText(string(R.string.victory_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.new_record)).assertIsDisplayed()
+        val result = model.uiState.value
+        assertEquals(checkNotNull(result.player?.game).id, result.celebrationGameId)
         compose.onNodeWithText(string(R.string.first_grid)).assertIsDisplayed()
         val fastWin = compose.activity.getString(R.string.timed_achievement_title, string(R.string.difficulty_easy), 5)
         compose.onNodeWithText(fastWin).assertIsDisplayed()
@@ -103,6 +110,25 @@ class SudokuFlowTest {
         tap(R.string.achievements)
         compose.onNodeWithText(achievementCount(6)).assertIsDisplayed()
         compose.onNodeWithText(string(R.string.timed_achievements)).assertIsDisplayed()
+    }
+
+    @Test
+    fun restoresTheRecordAndAchievementsWithoutStartingACelebration() {
+        launchGame(restoreVictory = true)
+        val title = string(R.string.victory_title)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithText(string(R.string.new_record)).assertIsDisplayed()
+        compose.onNodeWithText("01:12").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.first_grid)).assertIsDisplayed()
+        assertEquals(null, model.uiState.value.celebrationGameId)
+
+        tap(R.string.new_grid)
+        val cancel = hasText(string(R.string.cancel)) and isEnabled()
+        compose.waitUntil(5_000) { compose.onAllNodes(cancel).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(cancel).performClick()
+        compose.onNodeWithText(string(R.string.new_record)).assertIsDisplayed()
+        assertEquals(null, model.uiState.value.celebrationGameId)
     }
 
     @Test
@@ -317,10 +343,17 @@ class SudokuFlowTest {
         persistenceScope.cancel()
     }
 
-    private fun launchGame(nowEpochMillis: () -> Long = System::currentTimeMillis) {
+    private fun launchGame(nowEpochMillis: () -> Long = System::currentTimeMillis, restoreVictory: Boolean = false) {
         val save = File(compose.activity.cacheDir, "test-${UUID.randomUUID()}.json")
         val repository = GameRepository(DataStoreFactory.create(PlayerDataSerializer, scope = persistenceScope) { save })
         val knownGrid = solution.withDigit(0, 0).withDigit(1, 0)
+        if (restoreVictory) {
+            runBlocking {
+                val game = GameSession("restored", Puzzle(Difficulty.EASY, knownGrid, solution))
+                repository.replaceGame(expectedId = null, game)
+                repository.play(game.id, 72_000L) { it.enterDigit(0, 5).enterDigit(1, 3) }
+            }
+        }
         compose.runOnUiThread {
             model = SudokuViewModel(
                 repository,
