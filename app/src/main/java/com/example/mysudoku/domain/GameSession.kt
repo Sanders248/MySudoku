@@ -37,7 +37,9 @@ internal data class GameSession(
 
     fun notesAt(cell: Int): Int = notes.getOrDefault(cell, 0)
 
-    fun isIncorrect(cell: Int): Boolean = board[cell] != EMPTY_CELL && board[cell] != puzzle.solution[cell]
+    fun isIncorrect(cell: Int): Boolean = isIncorrect(cell, board[cell])
+
+    fun isIncorrect(cell: Int, digit: Int): Boolean = digit != EMPTY_CELL && digit != puzzle.solution[cell]
 
     fun isDigitDisabled(digit: Int): Boolean =
         aids.disableCompletedDigits && digit in 1..GRID_SIZE &&

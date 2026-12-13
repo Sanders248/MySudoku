@@ -63,9 +63,9 @@ internal fun GameKeypad(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (row.count() == 4) Box(Modifier.weight(0.5f))
                     for (digit in row) {
-                        val completed = digit in completedDigits
                         val marked = notesMode && notes and digitBit(digit) != 0
-                        val enabled = canEnter && (!completed || marked)
+                        val showCompleted = digit in completedDigits && !marked
+                        val enabled = canEnter && !showCompleted
                         val label = if (theme == BoardTheme.NUMBERS) null else boardSymbolName(theme, digit)
                         val swatch = if (theme == BoardTheme.COLORS) boardSwatchColor(digit) else null
                         FilledTonalButton(
@@ -73,7 +73,7 @@ internal fun GameKeypad(
                             enabled = enabled,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("digit_$digit")
                                 .semantics {
-                                    if (completed && !marked) stateDescription = completedDescription
+                                    if (showCompleted) stateDescription = completedDescription
                                     if (notesMode) selected = marked
                                     if (label != null) contentDescription = label
                                 },
@@ -89,13 +89,18 @@ internal fun GameKeypad(
                                     containerColor = colors.primaryContainer,
                                     contentColor = colors.onPrimaryContainer,
                                 )
+                                showCompleted -> ButtonDefaults.filledTonalButtonColors(
+                                    disabledContainerColor = colors.surfaceContainerHigh,
+                                    disabledContentColor = colors.onSurfaceVariant.copy(alpha = 0.72f),
+                                )
                                 else -> ButtonDefaults.filledTonalButtonColors()
                             },
                         ) {
                             if (swatch == null) {
                                 val symbolModifier = if (label == null) Modifier else Modifier.clearAndSetSemantics {}
                                 val dimmed = !enabled && theme != BoardTheme.NUMBERS && theme != BoardTheme.CHESS
-                                BoardSymbol(theme, digit, 26.dp, if (dimmed) symbolModifier.alpha(0.38f) else symbolModifier)
+                                val alpha = if (showCompleted) 0.60f else 0.38f
+                                BoardSymbol(theme, digit, 26.dp, if (dimmed) symbolModifier.alpha(alpha) else symbolModifier)
                             }
                         }
                     }

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -193,7 +194,7 @@ class SudokuFlowTest {
 
         tap(R.string.resume_game)
         waitForBoard()
-        assertCellState(0, R.string.cell_correct)
+        assertEnteredValue(0, cellValue(1, 1, 5))
         compose.onNodeWithText(string(R.string.difficulty_easy)).assertIsDisplayed()
     }
 
@@ -219,12 +220,12 @@ class SudokuFlowTest {
 
         tap(R.string.notes_mode)
         compose.onNodeWithTag("digit_5").performClick()
-        assertCellState(0, R.string.cell_correct)
+        assertEnteredValue(0, cellValue(1, 1, 5))
         tap(R.string.undo)
         cell.assertContentDescriptionEquals(notes)
 
         tap(R.string.game_hint)
-        val targetState = compose.activity.getString(R.string.hint_target_cell, string(R.string.cell_empty))
+        val targetState = "${string(R.string.cell_empty)}. ${string(R.string.hint_target_cell)}"
         assertCellState(0, targetState)
         compose.onNodeWithText(string(R.string.hint_observe)).assertIsDisplayed()
         tap(R.string.hint_explain)
@@ -251,13 +252,13 @@ class SudokuFlowTest {
 
         val givenFives = solution.encoded.indices.filter { it > 1 && solution[it] == 5 }
         compose.onNodeWithTag("cell_${givenFives.first()}").performClick()
-        val matching = compose.activity.getString(R.string.matching_cell_state, string(R.string.cell_given))
+        val matching = "${string(R.string.cell_given)}. ${string(R.string.matching_cell_state)}"
         for (cell in givenFives.drop(1)) assertCellState(cell, matching)
 
         compose.onNodeWithTag("cell_0").performClick()
         assertCellState(givenFives.last(), R.string.cell_given)
         compose.onNodeWithTag("digit_5").performClick()
-        assertCellState(0, R.string.cell_correct)
+        assertEnteredValue(0, cellValue(1, 1, 5))
         compose.onNodeWithTag("digit_5").assertIsNotEnabled()
         tap(R.string.undo)
         assertCellState(0, R.string.cell_empty)
@@ -299,8 +300,7 @@ class SudokuFlowTest {
             compose.onNodeWithTag("digit_${index + 1}").assertContentDescriptionEquals(string(name))
         }
         compose.onNodeWithTag("digit_5").performClick()
-        assertCellState(0, R.string.cell_correct)
-        compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_rook))
+        assertEnteredValue(0, cellSymbol(1, 1, R.string.symbol_rook))
 
         resumeWithThemeOption(R.string.board_theme_shapes)
         compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_diamond))
@@ -340,11 +340,11 @@ class SudokuFlowTest {
         waitForBoard()
         assertEquals(LightColors.surface.toArgb(), cellFill(80).toArgb())
         compose.onNodeWithTag("digit_5").performClick()
-        assertCellState(0, R.string.cell_correct)
+        assertEnteredValue(0, cellValue(1, 1, 5))
 
         resumeWithThemeOption(R.string.appearance_dark)
         assertEquals(DarkColors.surface.toArgb(), cellFill(80).toArgb())
-        assertCellState(0, R.string.cell_correct)
+        assertEnteredValue(0, cellValue(1, 1, 5))
     }
 
     @Test
@@ -421,6 +421,9 @@ class SudokuFlowTest {
     private fun cellSymbol(row: Int, column: Int, name: Int): String =
         compose.activity.getString(R.string.cell_symbol, row, column, string(name))
 
+    private fun cellValue(row: Int, column: Int, digit: Int): String =
+        compose.activity.getString(R.string.cell_value, row, column, digit)
+
     private fun resumeWithThemeOption(option: Int) {
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
         tap(R.string.themes)
@@ -447,6 +450,14 @@ class SudokuFlowTest {
     }
 
     private fun assertCellState(cell: Int, id: Int) = assertCellState(cell, string(id))
+
+    private fun assertEnteredValue(cell: Int, description: String) {
+        val value = hasContentDescription(description) and SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription)
+        compose.waitUntil(5_000) {
+            compose.onAllNodes(hasTestTag("cell_$cell") and value).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("cell_$cell").assert(value)
+    }
 
     private fun assertCellState(cell: Int, description: String) {
         val tag = "cell_$cell"

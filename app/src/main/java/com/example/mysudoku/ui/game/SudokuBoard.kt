@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +24,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -37,7 +36,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -82,7 +80,7 @@ internal fun SudokuBoard(
         val fontScale = LocalDensity.current.fontScale
         val digitSize = minOf(maxWidth.value / GRID_SIZE * 0.60f / fontScale, 28f).sp
         val symbolSize = minOf(maxWidth / GRID_SIZE * 0.70f, 35.dp)
-        Column(Modifier.fillMaxSize().selectableGroup().gridLines(colors.outlineVariant, colors.outline)) {
+        Column(Modifier.fillMaxSize().selectableGroup().gridLines(colors.outline.copy(alpha = 0.62f), colors.outline)) {
             repeat(GRID_SIZE) { row ->
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     repeat(GRID_SIZE) { column ->
@@ -141,39 +139,39 @@ private fun SudokuCell(
         theme == BoardTheme.NUMBERS -> stringResource(R.string.cell_value, row, column, digit)
         else -> stringResource(R.string.cell_symbol, row, column, boardSymbolName(theme, digit))
     }
-    val cellState = stringResource(when {
-        given -> R.string.cell_given
-        incorrect -> R.string.cell_incorrect
-        digit == EMPTY_CELL -> R.string.cell_empty
-        else -> R.string.cell_correct
-    })
-    val matchingState = if (matchesSelection) stringResource(R.string.matching_cell_state, cellState) else cellState
-    val description = when {
-        hintTarget -> stringResource(R.string.hint_target_cell, matchingState)
-        hintSource -> stringResource(R.string.hint_source_cell, matchingState)
-        else -> matchingState
+    val cellState = when {
+        given -> stringResource(R.string.cell_given)
+        incorrect -> stringResource(R.string.cell_incorrect)
+        digit == EMPTY_CELL -> stringResource(R.string.cell_empty)
+        else -> null
     }
+    val aidState = when {
+        hintTarget -> stringResource(R.string.hint_target_cell)
+        hintSource -> stringResource(R.string.hint_source_cell)
+        matchesSelection -> stringResource(R.string.matching_cell_state)
+        else -> null
+    }
+    val description = listOfNotNull(cellState, aidState).joinToString(". ")
     val swatch = if (theme == BoardTheme.COLORS && digit != EMPTY_CELL) boardSwatchColor(digit) else null
-    val fill = swatch ?: when {
+    val fill = when {
         incorrect -> colors.errorContainer
         hintTarget -> colors.tertiaryContainer
-        hintSource -> colors.tertiaryContainer.copy(alpha = 0.6f)
-        selected || matchesSelection -> colors.primaryContainer
-        related -> colors.surfaceContainer
+        hintSource -> colors.tertiary.copy(alpha = 0.20f).compositeOver(colors.surface)
+        selected -> colors.primaryContainer
+        matchesSelection -> colors.primary.copy(alpha = 0.24f).compositeOver(colors.primaryContainer)
+        related -> colors.primary.copy(alpha = 0.21f).compositeOver(colors.surface)
         else -> colors.surface
     }
     val ink = swatch?.let(::swatchInk) ?: when {
         incorrect -> colors.onErrorContainer
-        given -> colors.onSurface
-        else -> colors.primary
+        hintTarget -> colors.onTertiaryContainer
+        selected || matchesSelection -> colors.onPrimaryContainer
+        else -> colors.onSurface
     }
     val border = when {
-        swatch != null && (selected || incorrect) -> ink
-        incorrect && (selected || hintTarget) -> colors.error
-        hintTarget -> swatch?.let(::swatchInk) ?: colors.tertiary
+        hintTarget -> colors.tertiary
+        incorrect -> colors.error
         selected -> colors.primary
-        swatch != null && hintSource -> ink.copy(alpha = 0.75f)
-        swatch != null && related -> ink.copy(alpha = 0.45f)
         else -> null
     }
 
@@ -182,24 +180,27 @@ private fun SudokuCell(
             .selectable(selected = selected, onClick = onClick, role = Role.Button)
             .semantics {
                 contentDescription = label
-                stateDescription = description
-                if (selected) liveRegion = LiveRegionMode.Polite
+                if (description.isNotEmpty()) stateDescription = description
+                if (selected && incorrect) liveRegion = LiveRegionMode.Polite
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (border != null) {
-            val thickness = when {
-                hintTarget -> 2.dp
-                selected || incorrect -> 1.5.dp
-                else -> 1.dp
+        if (swatch != null) {
+            // Leave room for the highlight around a colored tile while keeping its value visible.
+            val inset = when {
+                border != null || matchesSelection -> 4.dp
+                related || hintSource -> 3.dp
+                else -> 0.dp
             }
-            Box(Modifier.fillMaxSize().padding(2.dp).border(thickness, border, RoundedCornerShape(3.dp)))
+            Box(Modifier.matchParentSize().padding(inset).background(swatch))
         }
-        if (matchesSelection) {
-            Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(5.dp).background(ink, CircleShape))
+        if (border != null) {
+            val thickness = if (selected || hintTarget) 2.dp else 1.5.dp
+            Box(Modifier.matchParentSize().padding(1.dp).border(thickness, border, RoundedCornerShape(4.dp)))
         }
         if (notes != 0) {
-            CellNotes(theme, notes, symbolSize * 0.4f, colors.onSurface, Modifier.clearAndSetSemantics {})
+            val noteInk = if (hintTarget) colors.onTertiaryContainer else colors.onSurface
+            CellNotes(theme, notes, symbolSize * 0.4f, noteInk, Modifier.clearAndSetSemantics {})
         } else if (digit != EMPTY_CELL) {
             if (swatch == null) {
                 BoardSymbol(
@@ -212,7 +213,6 @@ private fun SudokuCell(
                         fontSize = digitSize,
                         lineHeight = digitSize,
                         fontWeight = if (given) FontWeight.Bold else FontWeight.Medium,
-                        textDecoration = if (incorrect && theme == BoardTheme.NUMBERS) TextDecoration.Underline else TextDecoration.None,
                     ),
                 )
             }
@@ -220,18 +220,25 @@ private fun SudokuCell(
                 val marker = if (swatch == null) colors.onSurfaceVariant else ink
                 Box(Modifier.align(Alignment.BottomStart).padding(4.dp).size(3.dp).background(marker, CircleShape))
             }
-            if (swatch != null && incorrect) {
-                Canvas(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(9.dp)) {
-                    val stroke = 1.5.dp.toPx()
-                    val inset = stroke / 2
-                    drawLine(ink, Offset(inset, inset), Offset(size.width - inset, size.height - inset), stroke, StrokeCap.Round)
-                    drawLine(ink, Offset(inset, size.height - inset), Offset(size.width - inset, inset), stroke, StrokeCap.Round)
-                }
-            } else if (theme != BoardTheme.NUMBERS && incorrect) {
-                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp).width(symbolSize * 0.65f).height(1.5.dp)
-                    .background(colors.error, CircleShape))
-            }
         }
+        if (matchesSelection) {
+            Box(Modifier.align(Alignment.TopStart).padding(4.dp).size(width = 8.dp, height = 3.dp).background(ink, CircleShape))
+        }
+        if (incorrect) {
+            CellErrorBadge(Modifier.align(Alignment.TopEnd).padding(3.dp).size(minOf(symbolSize * 0.48f, 13.dp)))
+        }
+    }
+}
+
+@Composable
+private fun CellErrorBadge(modifier: Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Canvas(modifier.background(colors.error, CircleShape)) {
+        val inset = size.width * 0.31f
+        val end = size.width - inset
+        val stroke = size.width * 0.12f
+        drawLine(colors.onError, Offset(inset, inset), Offset(end, end), stroke, StrokeCap.Round)
+        drawLine(colors.onError, Offset(inset, end), Offset(end, inset), stroke, StrokeCap.Round)
     }
 }
 

@@ -53,9 +53,8 @@
     <string name="cell_empty">Case vide</string>
     <string name="cell_given">Case de départ</string>
     <string name="cell_incorrect">Saisie incorrecte</string>
-    <string name="cell_correct">Saisie correcte</string>
-    <string name="matching_cell_state">%1$s. Même symbole que la case sélectionnée.</string>
-    <string name="digit_completed">Les neuf cases sont correctement remplies.</string>
+    <string name="matching_cell_state">Même symbole que la case sélectionnée.</string>
+    <string name="digit_completed">Valeur entièrement placée.</string>
     <string name="game_time">Temps de jeu : %1$s</string>
     <string name="time_minutes">%1$02d:%2$02d</string>
     <string name="time_hours">%1$d:%2$02d:%3$02d</string>
@@ -68,8 +67,8 @@
     <string name="hint_next">Étape suivante</string>
     <string name="hint_close">Fermer</string>
     <string name="hint_step_count">Étape %1$d / %2$d</string>
-    <string name="hint_source_cell">%1$s. À examiner pour l’indice.</string>
-    <string name="hint_target_cell">%1$s. Case concernée par l’indice.</string>
+    <string name="hint_source_cell">À examiner pour l’indice.</string>
+    <string name="hint_target_cell">Case concernée par l’indice.</string>
     <string name="hint_coordinates">ligne %1$d, colonne %2$d</string>
     <string name="hint_row">la ligne %1$d</string>
     <string name="hint_column">la colonne %1$d</string>

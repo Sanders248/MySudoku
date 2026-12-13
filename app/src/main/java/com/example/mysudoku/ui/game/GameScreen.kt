@@ -28,6 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,6 +60,7 @@ internal fun GameRoute(game: GameSession, theme: BoardTheme, viewModel: SudokuVi
         }
     }
     val clock by viewModel.clock.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
     val liveMillis = clock?.takeIf { it.gameId == game.id && game.victory == null }?.elapsedMillis
     var selectedCell by rememberSaveable(game.id) {
         val firstEmpty = (0 until CELL_COUNT).firstOrNull { game.board[it] == EMPTY_CELL }
@@ -139,8 +142,14 @@ internal fun GameRoute(game: GameSession, theme: BoardTheme, viewModel: SudokuVi
                         notesMode = notesMode,
                         notes = notes,
                         onDigit = { digit ->
-                            if (notesMode) viewModel.enterNote(game.id, selectedCell, digit)
-                            else viewModel.enterDigit(game.id, selectedCell, digit)
+                            if (notesMode) {
+                                viewModel.enterNote(game.id, selectedCell, digit)
+                            } else {
+                                if (digit != game.board[selectedCell] && game.isIncorrect(selectedCell, digit)) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                                }
+                                viewModel.enterDigit(game.id, selectedCell, digit)
+                            }
                         },
                         onUndo = { viewModel.undo(game.id) },
                     )
