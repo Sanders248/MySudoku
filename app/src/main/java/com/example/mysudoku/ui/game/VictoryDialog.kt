@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -35,6 +36,7 @@ import androidx.compose.ui.window.Dialog
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.ui.components.durationLabel
+import com.example.mysudoku.ui.components.title
 import com.example.mysudoku.ui.components.titleResource
 
 @Composable
@@ -72,14 +74,19 @@ internal fun VictoryDialog(game: GameSession, onNewGame: () -> Unit, onHome: () 
                         textAlign = TextAlign.Center,
                     )
                 }
-                for (achievement in victory.unlocked) {
+                if (victory.unlocked.isNotEmpty()) {
                     Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
-                            Text(stringResource(R.string.victory_achievement), style = MaterialTheme.typography.labelMedium)
-                            Text(stringResource(achievement.titleResource), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                pluralStringResource(R.plurals.victory_achievements, victory.unlocked.size),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            for (achievement in victory.unlocked) {
+                                Text(achievement.title(), style = MaterialTheme.typography.bodyMedium)
+                            }
                         }
                     }
                 }

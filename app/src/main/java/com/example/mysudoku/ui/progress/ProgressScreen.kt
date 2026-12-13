@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,9 +14,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,6 +34,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.Achievement
@@ -37,27 +46,111 @@ import com.example.mysudoku.ui.components.descriptionResource
 import com.example.mysudoku.ui.components.durationLabel
 import com.example.mysudoku.ui.components.titleResource
 
+private enum class ProgressTab(val title: Int) {
+    STATISTICS(R.string.statistics), ACHIEVEMENTS(R.string.achievements),
+}
+
 @Composable
 internal fun ProgressScreen(progress: PlayerProgress, onBack: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(ProgressTab.STATISTICS) }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.progress), onBack)
+        SecondaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.background) {
+            for (choice in ProgressTab.entries) {
+                Tab(selected = tab == choice, onClick = { tab = choice }, text = { Text(stringResource(choice.title)) })
+            }
+        }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Column(
-                modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                CompletedCard(progress.completed)
-                SectionTitle(stringResource(R.string.progress_by_difficulty))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Difficulty.entries.forEach { difficulty -> LevelCard(difficulty, progress[difficulty]) }
-                }
-                SectionTitle(stringResource(R.string.achievements))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Achievement.entries.forEach { achievement ->
-                        AchievementCard(achievement, progress.amount(achievement))
+            key(tab) {
+                Column(
+                    modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    when (tab) {
+                        ProgressTab.STATISTICS -> {
+                            CompletedCard(progress.completed)
+                            SectionTitle(stringResource(R.string.progress_by_difficulty))
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Difficulty.entries.forEach { difficulty -> LevelCard(difficulty, progress[difficulty]) }
+                            }
+                        }
+                        ProgressTab.ACHIEVEMENTS -> Achievements(progress)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Achievements(progress: PlayerProgress) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        SectionTitle(stringResource(R.string.timed_achievements))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (difficulty in Difficulty.entries) {
+                GoalGroup(stringResource(difficulty.titleResource)) {
+                    for (achievement in Achievement.timesFor(difficulty)) {
+                        GoalBadge(stringResource(R.string.timed_achievement_limit, achievement.minutes), progress.unlocked(achievement))
+                    }
+                }
+            }
+        }
+
+        SectionTitle(stringResource(R.string.aid_achievements))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (assisted in listOf(true, false)) {
+                val count = if (assisted) progress.winsWithAids else progress.winsWithoutAids
+                GoalGroup(
+                    title = pluralStringResource(
+                        if (assisted) R.plurals.wins_with_aids else R.plurals.wins_without_aids,
+                        count,
+                        count,
+                    ),
+                ) {
+                    for (achievement in Achievement.Aid.entries.filter { it.assisted == assisted }) {
+                        GoalBadge(
+                            label = pluralStringResource(R.plurals.win_goal, achievement.target, achievement.target),
+                            unlocked = progress.unlocked(achievement),
+                        )
+                    }
+                }
+            }
+        }
+
+        SectionTitle(stringResource(R.string.milestone_achievements))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (achievement in Achievement.Milestone.entries) AchievementCard(achievement, progress.amount(achievement))
+        }
+    }
+}
+
+@Composable
+private fun GoalGroup(title: String, goals: @Composable () -> Unit) {
+    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                goals()
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalBadge(label: String, unlocked: Boolean) {
+    val state = stringResource(if (unlocked) R.string.achievement_unlocked else R.string.achievement_locked)
+    Surface(
+        modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = state },
+        shape = MaterialTheme.shapes.small,
+        color = if (unlocked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AchievementMark(unlocked, Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -107,7 +200,7 @@ private fun TimeStat(label: String, millis: Long, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun AchievementCard(achievement: Achievement, amount: Int) {
+private fun AchievementCard(achievement: Achievement.Milestone, amount: Int) {
     val unlocked = amount == achievement.target
     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
         Row(
@@ -135,11 +228,11 @@ private fun AchievementCard(achievement: Achievement, amount: Int) {
 }
 
 @Composable
-private fun AchievementMark(unlocked: Boolean) {
+private fun AchievementMark(unlocked: Boolean, modifier: Modifier = Modifier.size(28.dp)) {
     val fill = MaterialTheme.colorScheme.primaryContainer
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
     val outline = MaterialTheme.colorScheme.outline
-    Canvas(Modifier.size(28.dp)) {
+    Canvas(modifier) {
         if (unlocked) {
             drawCircle(fill)
             val middle = Offset(size.width * 0.43f, size.height * 0.66f)

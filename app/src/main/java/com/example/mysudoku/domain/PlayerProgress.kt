@@ -1,9 +1,5 @@
 package com.example.mysudoku.domain
 
-internal enum class Achievement(val target: Int) {
-    FIRST_GRID(1), TEN_GRIDS(10), ALL_LEVELS(Difficulty.entries.size),
-}
-
 internal data class LevelStats(
     val completed: Int = 0,
     val totalMillis: Long = 0,
@@ -21,6 +17,8 @@ internal data class LevelStats(
 internal data class PlayerProgress(
     val levels: Map<Difficulty, LevelStats> = emptyMap(),
     val earned: Set<Achievement> = emptySet(),
+    val winsWithAids: Int = 0,
+    val winsWithoutAids: Int = 0,
 ) {
     val completed: Int get() = levels.values.sumOf { it.completed }
 
@@ -29,15 +27,24 @@ internal data class PlayerProgress(
     fun amount(achievement: Achievement): Int {
         if (achievement in earned) return achievement.target
         return when (achievement) {
-            Achievement.FIRST_GRID, Achievement.TEN_GRIDS -> completed
-            Achievement.ALL_LEVELS -> levels.values.count { it.completed > 0 }
+            Achievement.Milestone.FIRST_GRID, Achievement.Milestone.TEN_GRIDS -> completed
+            Achievement.Milestone.ALL_LEVELS -> levels.values.count { it.completed > 0 }
+            is Achievement.Time -> {
+                val best = get(achievement.difficulty).bestMillis
+                if (best != null && best < achievement.thresholdMillis) 1 else 0
+            }
+            is Achievement.Aid -> if (achievement.assisted) winsWithAids else winsWithoutAids
         }.coerceAtMost(achievement.target)
     }
 
     fun unlocked(achievement: Achievement): Boolean = amount(achievement) == achievement.target
 
-    fun record(difficulty: Difficulty, durationMillis: Long): PlayerProgress {
-        val updated = copy(levels = levels + (difficulty to get(difficulty).record(durationMillis)))
+    fun record(difficulty: Difficulty, durationMillis: Long, assisted: Boolean): PlayerProgress {
+        val updated = copy(
+            levels = levels + (difficulty to get(difficulty).record(durationMillis)),
+            winsWithAids = winsWithAids + if (assisted) 1 else 0,
+            winsWithoutAids = winsWithoutAids + if (assisted) 0 else 1,
+        )
         return updated.copy(earned = Achievement.entries.filterTo(mutableSetOf(), updated::unlocked))
     }
 }

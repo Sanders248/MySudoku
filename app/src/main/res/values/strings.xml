@@ -57,7 +57,10 @@
 
     <string name="victory_title">Grille résolue !</string>
     <string name="new_record">Nouveau meilleur temps</string>
-    <string name="victory_achievement">Succès débloqué</string>
+    <plurals name="victory_achievements">
+        <item quantity="one">Succès débloqué</item>
+        <item quantity="other">Succès débloqués</item>
+    </plurals>
     <string name="victory_summary">%1$s · %2$s</string>
 
     <string name="grids_completed">Grilles résolues</string>
@@ -70,6 +73,24 @@
         <item quantity="other">%d grilles résolues</item>
     </plurals>
     <string name="achievements">Succès</string>
+    <string name="statistics">Statistiques</string>
+    <string name="timed_achievements">Chrono par difficulté</string>
+    <string name="aid_achievements">Avec ou sans aide</string>
+    <string name="milestone_achievements">Étapes de progression</string>
+    <string name="timed_achievement_limit">&lt; %1$d min</string>
+    <string name="timed_achievement_title">%1$s en moins de %2$d min</string>
+    <plurals name="wins_with_aids">
+        <item quantity="one">%d victoire avec aide</item>
+        <item quantity="other">%d victoires avec aide</item>
+    </plurals>
+    <plurals name="wins_without_aids">
+        <item quantity="one">%d victoire sans aide</item>
+        <item quantity="other">%d victoires sans aide</item>
+    </plurals>
+    <plurals name="win_goal">
+        <item quantity="one">%d victoire</item>
+        <item quantity="other">%d victoires</item>
+    </plurals>
     <string name="first_grid">Première grille</string>
     <string name="first_grid_description">Résoudre une grille.</string>
     <string name="ten_grids">Dix grilles</string>
@@ -78,4 +99,5 @@
     <string name="all_levels_description">Résoudre une grille à chaque niveau.</string>
     <string name="achievement_amount">%1$d / %2$d</string>
     <string name="achievement_unlocked">Débloqué</string>
+    <string name="achievement_locked">À débloquer</string>
 </resources>

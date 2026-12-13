@@ -72,7 +72,20 @@ class GameRepositoryTest {
             assertEquals(6_000L, saved.game.elapsedMillis)
             assertEquals(6_000L, saved.progress[Difficulty.EASY].bestMillis)
             assertTrue(victory.newRecord)
-            assertEquals(listOf(Achievement.FIRST_GRID), victory.unlocked)
+            assertEquals(1, saved.progress.winsWithAids)
+            assertEquals(0, saved.progress.winsWithoutAids)
+            assertEquals(
+                listOf(Achievement.Milestone.FIRST_GRID) + Achievement.timesFor(Difficulty.EASY) + Achievement.Aid.FIRST_WITH_AIDS,
+                victory.unlocked,
+            )
+
+            val withoutAids = game.copy(id = "without-aids", aids = GameAids(highlightRelatedCells = false))
+            assertTrue(repository.replaceGame(expectedId = game.id, withoutAids))
+            repository.play(withoutAids.id, 600_000) { it.enterDigit(0, 5) }
+            val secondWin = repository.data.first()
+            assertEquals(1, secondWin.progress.winsWithAids)
+            assertEquals(1, secondWin.progress.winsWithoutAids)
+            assertEquals(listOf(Achievement.Aid.FIRST_WITHOUT_AIDS), secondWin.game?.victory?.unlocked)
         }
     }
 
@@ -91,16 +104,19 @@ class GameRepositoryTest {
 
     @Test
     fun progressComputesRecordsAveragesAndAchievements() {
-        var progress = PlayerProgress().record(Difficulty.EASY, 7_000).record(Difficulty.EASY, 3_000)
+        var progress = PlayerProgress().record(Difficulty.EASY, 7_000, assisted = true)
+            .record(Difficulty.EASY, 3_000, assisted = true)
         assertEquals(3_000L, progress[Difficulty.EASY].bestMillis)
         assertEquals(5_000L, progress[Difficulty.EASY].averageMillis)
-        assertFalse(progress.unlocked(Achievement.ALL_LEVELS))
-        progress = progress.record(Difficulty.MEDIUM, 8_000).record(Difficulty.HARD, 9_000)
-        assertFalse(progress.unlocked(Achievement.ALL_LEVELS))
-        progress = progress.record(Difficulty.ADVANCED, 9_000).record(Difficulty.EXPERT, 10_000)
-        assertTrue(progress.unlocked(Achievement.ALL_LEVELS))
-        repeat(4) { progress = progress.record(Difficulty.EASY, 5_000) }
-        assertTrue(progress.unlocked(Achievement.TEN_GRIDS))
+        assertFalse(progress.unlocked(Achievement.Milestone.ALL_LEVELS))
+        progress = progress.record(Difficulty.MEDIUM, 8_000, assisted = true)
+            .record(Difficulty.HARD, 9_000, assisted = true)
+        assertFalse(progress.unlocked(Achievement.Milestone.ALL_LEVELS))
+        progress = progress.record(Difficulty.ADVANCED, 9_000, assisted = true)
+            .record(Difficulty.EXPERT, 10_000, assisted = true)
+        assertTrue(progress.unlocked(Achievement.Milestone.ALL_LEVELS))
+        repeat(4) { progress = progress.record(Difficulty.EASY, 5_000, assisted = true) }
+        assertTrue(progress.unlocked(Achievement.Milestone.TEN_GRIDS))
     }
 
     @Test
@@ -157,7 +173,10 @@ class GameRepositoryTest {
             assertEquals(4_000L, saved.game?.elapsedMillis)
             assertEquals(3, saved.progress.completed)
             assertEquals(4_000L, saved.progress[Difficulty.HARD].bestMillis)
-            assertTrue(saved.progress.unlocked(Achievement.ALL_LEVELS))
+            assertTrue(saved.progress.unlocked(Achievement.Milestone.ALL_LEVELS))
+            assertTrue(saved.progress.unlocked(Achievement.Time(Difficulty.EASY, 5)))
+            assertEquals(0, saved.progress.winsWithAids)
+            assertEquals(0, saved.progress.winsWithoutAids)
         }
     }
 

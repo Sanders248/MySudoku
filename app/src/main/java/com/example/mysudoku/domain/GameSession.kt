@@ -14,7 +14,9 @@ internal data class GameAids(
     val highlightMatchingDigits: Boolean = false,
     val disableCompletedDigits: Boolean = false,
     val highlightRelatedCells: Boolean = true,
-)
+) {
+    val anyEnabled: Boolean get() = highlightMatchingDigits || disableCompletedDigits || highlightRelatedCells
+}
 
 internal data class GameSession(
     val id: String,

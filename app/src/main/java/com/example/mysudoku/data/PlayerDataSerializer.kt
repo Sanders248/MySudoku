@@ -20,7 +20,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 2
+private const val FORMAT_VERSION = 3
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -43,23 +43,30 @@ private data class SavedPlayer(
     val game: SavedGame? = null,
     val levels: Map<String, SavedLevel> = emptyMap(),
     val earnedAchievements: Set<String> = emptySet(),
+    val winsWithAids: Int = 0,
+    val winsWithoutAids: Int = 0,
 ) {
     constructor(data: PlayerData) : this(
         formatVersion = FORMAT_VERSION,
         game = data.game?.let(::SavedGame),
         levels = data.progress.levels.mapKeys { it.key.name }.mapValues { SavedLevel(it.value) },
-        earnedAchievements = data.progress.earned.mapTo(mutableSetOf(), Achievement::name),
+        earnedAchievements = data.progress.earned.mapTo(mutableSetOf(), Achievement::id),
+        winsWithAids = data.progress.winsWithAids,
+        winsWithoutAids = data.progress.winsWithoutAids,
     )
 
     fun toPlayerData(): PlayerData {
         require(formatVersion in 1..FORMAT_VERSION)
         val progress = PlayerProgress(
             levels = levels.mapKeys { Difficulty.valueOf(it.key) }.mapValues { it.value.toStats() },
-            earned = earnedAchievements.mapTo(mutableSetOf(), Achievement::valueOf),
+            earned = earnedAchievements.mapTo(mutableSetOf(), Achievement::fromId),
+            winsWithAids = winsWithAids,
+            winsWithoutAids = winsWithoutAids,
         )
+        require(winsWithAids >= 0 && winsWithoutAids >= 0 && winsWithAids.toLong() + winsWithoutAids <= progress.completed)
         val originalLevels = listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)
         val earned = if (formatVersion == 1 && originalLevels.all { progress[it].completed > 0 }) {
-            progress.earned + Achievement.ALL_LEVELS
+            progress.earned + Achievement.Milestone.ALL_LEVELS
         } else {
             progress.earned
         }
@@ -89,7 +96,7 @@ private data class SavedGame(
         board = game.board.encoded,
         moves = game.moves.map { SavedMove(it.cell, it.previousDigit) },
         elapsedMillis = game.elapsedMillis,
-        victory = game.victory?.let { SavedVictory(it.newRecord, it.unlocked.map(Achievement::name)) },
+        victory = game.victory?.let { SavedVictory(it.newRecord, it.unlocked.map(Achievement::id)) },
         highlightMatchingDigits = game.aids.highlightMatchingDigits,
         disableCompletedDigits = game.aids.disableCompletedDigits,
         highlightRelatedCells = game.aids.highlightRelatedCells,
@@ -107,7 +114,7 @@ private data class SavedGame(
             board = current,
             moves = moves.map { Move(it.cell, it.previousDigit) },
             elapsedMillis = elapsedMillis,
-            victory = victory?.let { Victory(it.newRecord, it.unlocked.map(Achievement::valueOf)) },
+            victory = victory?.let { Victory(it.newRecord, it.unlocked.map(Achievement::fromId)) },
             aids = GameAids(
                 highlightMatchingDigits = highlightMatchingDigits,
                 disableCompletedDigits = disableCompletedDigits,

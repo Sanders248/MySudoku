@@ -74,6 +74,10 @@ class SudokuFlowTest {
         compose.onNodeWithTag("digit_3").performClick()
         compose.onNodeWithText(string(R.string.victory_title)).assertIsDisplayed()
         compose.onNodeWithText(string(R.string.first_grid)).assertIsDisplayed()
+        val fastWin = compose.activity.getString(R.string.timed_achievement_title, string(R.string.difficulty_easy), 5)
+        compose.onNodeWithText(fastWin).assertIsDisplayed()
+        val assistedWin = compose.activity.resources.getQuantityString(R.plurals.wins_with_aids, 1, 1)
+        compose.onNodeWithText(assistedWin).assertIsDisplayed()
 
         tap(R.string.new_grid)
         tap(R.string.difficulty_medium)
@@ -85,6 +89,8 @@ class SudokuFlowTest {
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
         tap(R.string.progress)
         compose.onNodeWithTag("total_wins").assertTextEquals("1")
+        tap(R.string.achievements)
+        compose.onNodeWithText(string(R.string.timed_achievements)).assertIsDisplayed()
     }
 
     @Test

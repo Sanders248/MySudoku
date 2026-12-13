@@ -2,6 +2,7 @@ package com.example.mysudoku.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.Achievement
@@ -26,17 +27,28 @@ internal val Difficulty.descriptionResource: Int get() = when (this) {
 }
 
 @get:StringRes
-internal val Achievement.titleResource: Int get() = when (this) {
-    Achievement.FIRST_GRID -> R.string.first_grid
-    Achievement.TEN_GRIDS -> R.string.ten_grids
-    Achievement.ALL_LEVELS -> R.string.all_levels
+internal val Achievement.Milestone.titleResource: Int get() = when (this) {
+    Achievement.Milestone.FIRST_GRID -> R.string.first_grid
+    Achievement.Milestone.TEN_GRIDS -> R.string.ten_grids
+    Achievement.Milestone.ALL_LEVELS -> R.string.all_levels
 }
 
 @get:StringRes
-internal val Achievement.descriptionResource: Int get() = when (this) {
-    Achievement.FIRST_GRID -> R.string.first_grid_description
-    Achievement.TEN_GRIDS -> R.string.ten_grids_description
-    Achievement.ALL_LEVELS -> R.string.all_levels_description
+internal val Achievement.Milestone.descriptionResource: Int get() = when (this) {
+    Achievement.Milestone.FIRST_GRID -> R.string.first_grid_description
+    Achievement.Milestone.TEN_GRIDS -> R.string.ten_grids_description
+    Achievement.Milestone.ALL_LEVELS -> R.string.all_levels_description
+}
+
+@Composable
+internal fun Achievement.title(): String = when (this) {
+    is Achievement.Milestone -> stringResource(titleResource)
+    is Achievement.Time -> stringResource(R.string.timed_achievement_title, stringResource(difficulty.titleResource), minutes)
+    is Achievement.Aid -> pluralStringResource(
+        if (assisted) R.plurals.wins_with_aids else R.plurals.wins_without_aids,
+        target,
+        target,
+    )
 }
 
 @Composable
