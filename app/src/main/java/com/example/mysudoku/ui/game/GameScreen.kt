@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mysudoku.R
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.CELL_COUNT
 import com.example.mysudoku.domain.EMPTY_CELL
 import com.example.mysudoku.domain.GRID_SIZE
@@ -41,7 +42,7 @@ import com.example.mysudoku.ui.components.durationLabel
 import com.example.mysudoku.ui.components.titleResource
 
 @Composable
-internal fun GameRoute(game: GameSession, viewModel: SudokuViewModel, onBack: () -> Unit) {
+internal fun GameRoute(game: GameSession, theme: BoardTheme, viewModel: SudokuViewModel, onBack: () -> Unit) {
     if (game.victory == null) {
         LifecycleResumeEffect(game.id) {
             viewModel.resumeClock(game.id)
@@ -58,6 +59,7 @@ internal fun GameRoute(game: GameSession, viewModel: SudokuViewModel, onBack: ()
 
     GameScreen(
         game = game,
+        theme = theme,
         elapsedMillis = maxOf(game.elapsedMillis, liveMillis ?: 0),
         selectedCell = selectedCell,
         onSelectCell = { selectedCell = it },
@@ -70,6 +72,7 @@ internal fun GameRoute(game: GameSession, viewModel: SudokuViewModel, onBack: ()
 @Composable
 private fun GameScreen(
     game: GameSession,
+    theme: BoardTheme,
     elapsedMillis: Long,
     selectedCell: Int,
     onSelectCell: (Int) -> Unit,
@@ -88,6 +91,7 @@ private fun GameScreen(
             val editable = game.canEdit(selectedCell)
             val keypad: @Composable (Modifier) -> Unit = { modifier ->
                 GameKeypad(
+                    theme = theme,
                     canEnter = editable,
                     canErase = editable && game.board[selectedCell] != EMPTY_CELL,
                     canUndo = game.victory == null && game.moves.isNotEmpty(),
@@ -104,7 +108,7 @@ private fun GameScreen(
                     horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SudokuBoard(game, selectedCell, onSelectCell, Modifier.size(side))
+                    SudokuBoard(game, theme, selectedCell, onSelectCell, Modifier.size(side))
                     keypad(Modifier.weight(1f, fill = false))
                 }
             } else {
@@ -116,7 +120,7 @@ private fun GameScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    SudokuBoard(game, selectedCell, onSelectCell, Modifier.size(side))
+                    SudokuBoard(game, theme, selectedCell, onSelectCell, Modifier.size(side))
                     keypad(Modifier.widthIn(max = widthLimit).fillMaxWidth())
                 }
             }

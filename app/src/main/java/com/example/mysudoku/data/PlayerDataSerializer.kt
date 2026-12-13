@@ -3,6 +3,7 @@ package com.example.mysudoku.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.Serializer
 import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.CELL_COUNT
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.EMPTY_CELL
@@ -20,7 +21,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 3
+private const val FORMAT_VERSION = 5
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -45,6 +46,7 @@ private data class SavedPlayer(
     val earnedAchievements: Set<String> = emptySet(),
     val winsWithAids: Int = 0,
     val winsWithoutAids: Int = 0,
+    val theme: String = BoardTheme.NUMBERS.name,
 ) {
     constructor(data: PlayerData) : this(
         formatVersion = FORMAT_VERSION,
@@ -53,6 +55,7 @@ private data class SavedPlayer(
         earnedAchievements = data.progress.earned.mapTo(mutableSetOf(), Achievement::id),
         winsWithAids = data.progress.winsWithAids,
         winsWithoutAids = data.progress.winsWithoutAids,
+        theme = data.theme.name,
     )
 
     fun toPlayerData(): PlayerData {
@@ -70,7 +73,13 @@ private data class SavedPlayer(
         } else {
             progress.earned
         }
-        return PlayerData(game = game?.toSession(), progress = progress.copy(earned = earned))
+        // Version 4 used COLORS for the colored tiles with a shape inside.
+        val savedTheme = if (formatVersion == 4 && theme == "COLORS") BoardTheme.SHAPES.name else theme
+        return PlayerData(
+            game = game?.toSession(),
+            progress = progress.copy(earned = earned),
+            theme = BoardTheme.entries.firstOrNull { it.name == savedTheme } ?: BoardTheme.NUMBERS,
+        )
     }
 }
 

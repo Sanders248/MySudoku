@@ -32,11 +32,13 @@ import com.example.mysudoku.ui.game.VictoryDialog
 import com.example.mysudoku.ui.home.HomeScreen
 import com.example.mysudoku.ui.home.NewGameSheet
 import com.example.mysudoku.ui.progress.ProgressScreen
+import com.example.mysudoku.ui.themes.ThemesScreen
 import kotlinx.serialization.Serializable
 
 @Serializable private data object Home : NavKey
 @Serializable private data object Play : NavKey
 @Serializable private data object Progress : NavKey
+@Serializable private data object Themes : NavKey
 
 @Composable
 internal fun SudokuApp(viewModel: SudokuViewModel) {
@@ -86,10 +88,12 @@ internal fun SudokuApp(viewModel: SudokuViewModel) {
                                     onResumeGame = { if (backStack.last() == Home) backStack.add(Play) },
                                     onNewGame = viewModel::openNewGame,
                                     onProgress = { if (backStack.last() == Home) backStack.add(Progress) },
+                                    onThemes = { if (backStack.last() == Home) backStack.add(Themes) },
                                 )
                                 Play -> if (currentGame != null) {
                                     GameRoute(
                                         game = currentGame,
+                                        theme = current.theme,
                                         viewModel = viewModel,
                                         onBack = {
                                             if (currentGame.victory != null) viewModel.dismissVictory(currentGame.id)
@@ -100,6 +104,11 @@ internal fun SudokuApp(viewModel: SudokuViewModel) {
                                 Progress -> ProgressScreen(current.progress) {
                                     if (backStack.last() == Progress) backStack.removeLastOrNull()
                                 }
+                                Themes -> ThemesScreen(
+                                    selected = current.theme,
+                                    onSelect = viewModel::selectTheme,
+                                    onBack = { if (backStack.last() == Themes) backStack.removeLastOrNull() },
+                                )
                                 else -> error("Unknown destination: $key")
                             }
                         }

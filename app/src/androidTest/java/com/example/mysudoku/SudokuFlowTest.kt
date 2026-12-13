@@ -2,14 +2,17 @@ package com.example.mysudoku
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.core.DataStoreFactory
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +35,7 @@ import com.example.mysudoku.domain.SudokuGrid
 import com.example.mysudoku.ui.SudokuApp
 import com.example.mysudoku.ui.SudokuViewModel
 import com.example.mysudoku.ui.theme.MySudokuTheme
+import com.example.mysudoku.ui.themes.boardSwatchColor
 import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -164,6 +169,39 @@ class SudokuFlowTest {
         assertCellState(givenFives.last(), R.string.cell_given)
     }
 
+    @Test
+    fun playsWithChessPiecesAndChangesThemeWhenResumingTheGrid() {
+        launchGame()
+        tap(R.string.themes)
+        tap(R.string.board_theme_chess)
+        compose.onNodeWithText(string(R.string.board_theme_chess)).assertIsSelected()
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+
+        tap(R.string.new_grid)
+        tap(R.string.play)
+        waitForBoard()
+        val chessNames = listOf(
+            R.string.symbol_pawn, R.string.symbol_knight, R.string.symbol_bishop,
+            R.string.symbol_archer, R.string.symbol_rook, R.string.symbol_catapult,
+            R.string.symbol_campfire, R.string.symbol_king, R.string.symbol_queen,
+        )
+        chessNames.forEachIndexed { index, name ->
+            compose.onNodeWithTag("digit_${index + 1}").assertContentDescriptionEquals(string(name))
+        }
+        compose.onNodeWithTag("digit_5").performClick()
+        assertCellState(0, R.string.cell_correct)
+        compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_rook))
+
+        resumeWithTheme(R.string.board_theme_shapes)
+        compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_diamond))
+
+        resumeWithTheme(R.string.board_theme_colors)
+        compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_purple))
+        compose.onNodeWithTag("digit_5").assertIsNotEnabled()
+        assertSolidSwatch("cell_0", 5)
+        assertSolidSwatch("digit_3", 3)
+    }
+
     @After
     fun closeStore() {
         if (::model.isInitialized) model.viewModelScope.cancel()
@@ -189,6 +227,25 @@ class SudokuFlowTest {
     }
 
     private fun string(id: Int): String = compose.activity.getString(id)
+
+    private fun cellSymbol(row: Int, column: Int, name: Int): String =
+        compose.activity.getString(R.string.cell_symbol, row, column, string(name))
+
+    private fun resumeWithTheme(theme: Int) {
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        tap(R.string.themes)
+        compose.onNodeWithText(string(theme)).performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        tap(R.string.resume_game)
+        waitForBoard()
+    }
+
+    private fun assertSolidSwatch(tag: String, digit: Int) {
+        val pixels = compose.onNodeWithTag(tag).captureToImage().toPixelMap()
+        val expected = boardSwatchColor(digit).toArgb()
+        assertEquals(expected, pixels[pixels.width / 2, pixels.height / 2].toArgb())
+        assertEquals(expected, pixels[pixels.width / 5, pixels.height / 5].toArgb())
+    }
 
     private fun waitForBoard() = compose.waitUntil(5_000) {
         compose.onAllNodesWithTag("sudoku_board").fetchSemanticsNodes().size == 1

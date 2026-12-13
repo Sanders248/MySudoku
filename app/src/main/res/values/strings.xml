@@ -43,11 +43,11 @@
     <string name="cell_position">Ligne %1$d, colonne %2$d</string>
     <string name="cell_value">Ligne %1$d, colonne %2$d, chiffre %3$d</string>
     <string name="cell_empty">Case vide</string>
-    <string name="cell_given">Chiffre de départ</string>
-    <string name="cell_incorrect">Chiffre incorrect</string>
-    <string name="cell_correct">Chiffre correct</string>
-    <string name="matching_cell_state">%1$s. Même chiffre que la case sélectionnée.</string>
-    <string name="digit_completed">Les neuf cases de ce chiffre sont remplies.</string>
+    <string name="cell_given">Case de départ</string>
+    <string name="cell_incorrect">Saisie incorrecte</string>
+    <string name="cell_correct">Saisie correcte</string>
+    <string name="matching_cell_state">%1$s. Même symbole que la case sélectionnée.</string>
+    <string name="digit_completed">Les neuf cases sont correctement remplies.</string>
     <string name="game_time">Temps de jeu : %1$s</string>
     <string name="time_minutes">%1$02d:%2$02d</string>
     <string name="time_hours">%1$d:%2$02d:%3$02d</string>

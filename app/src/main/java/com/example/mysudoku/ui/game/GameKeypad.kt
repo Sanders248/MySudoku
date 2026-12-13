@@ -10,22 +10,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.EMPTY_CELL
+import com.example.mysudoku.ui.themes.BoardSymbol
+import com.example.mysudoku.ui.themes.boardSwatchColor
+import com.example.mysudoku.ui.themes.boardSymbolName
 
 @Composable
 internal fun GameKeypad(
+    theme: BoardTheme,
     canEnter: Boolean,
     canErase: Boolean,
     canUndo: Boolean,
@@ -47,15 +57,33 @@ internal fun GameKeypad(
                     if (row.count() == 4) Box(Modifier.weight(0.5f))
                     for (digit in row) {
                         val completed = digit in completedDigits
+                        val enabled = canEnter && !completed
+                        val label = if (theme == BoardTheme.NUMBERS) null else boardSymbolName(theme, digit)
+                        val swatch = if (theme == BoardTheme.COLORS) boardSwatchColor(digit) else null
                         FilledTonalButton(
                             onClick = { onDigit(digit) },
-                            enabled = canEnter && !completed,
+                            enabled = enabled,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("digit_$digit")
-                                .semantics { if (completed) stateDescription = completedDescription },
+                                .semantics {
+                                    if (completed) stateDescription = completedDescription
+                                    if (label != null) contentDescription = label
+                                },
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 0.dp),
+                            colors = if (swatch == null) {
+                                ButtonDefaults.filledTonalButtonColors()
+                            } else {
+                                ButtonDefaults.filledTonalButtonColors(
+                                    containerColor = swatch,
+                                    disabledContainerColor = lerp(swatch, MaterialTheme.colorScheme.surfaceContainerHigh, 0.8f),
+                                )
+                            },
                         ) {
-                            Text(digit.toString(), style = MaterialTheme.typography.titleLarge)
+                            if (swatch == null) {
+                                val symbolModifier = if (label == null) Modifier else Modifier.clearAndSetSemantics {}
+                                val dimmed = !enabled && theme != BoardTheme.NUMBERS && theme != BoardTheme.CHESS
+                                BoardSymbol(theme, digit, 26.dp, if (dimmed) symbolModifier.alpha(0.38f) else symbolModifier)
+                            }
                         }
                     }
                     if (row.count() == 4) Box(Modifier.weight(0.5f))

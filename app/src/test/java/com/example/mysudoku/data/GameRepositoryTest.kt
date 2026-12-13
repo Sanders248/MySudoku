@@ -2,6 +2,7 @@ package com.example.mysudoku.data
 
 import androidx.datastore.core.DataStoreFactory
 import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.GameAids
 import com.example.mysudoku.domain.GameSession
@@ -137,6 +138,36 @@ class GameRepositoryTest {
     }
 
     @Test
+    fun savesTheBoardThemeWithTheSameGameAndProgress() = runBlocking {
+        val file = File(folder.root, "theme.json")
+        val game = gameWithOneEmptyCell()
+        val expected = withRepository(file) { repository ->
+            repository.replaceGame(expectedId = null, game)
+            repository.play(game.id, 100) { it.enterDigit(0, 5) }
+            val before = repository.data.first()
+            assertEquals(BoardTheme.NUMBERS, before.theme)
+            repository.selectTheme(BoardTheme.CHESS)
+            before.copy(theme = BoardTheme.CHESS)
+        }
+        withRepository(file) { repository ->
+            assertEquals(expected, repository.data.first())
+        }
+    }
+
+    @Test
+    fun usesShapesForTheOldColorPreferenceAndPersistsTheNewColorTheme() = runBlocking {
+        val file = File(folder.root, "theme.json")
+        file.writeText("""{"formatVersion": 4, "theme": "COLORS"}""")
+        withRepository(file) { repository ->
+            assertEquals(BoardTheme.SHAPES, repository.data.first().theme)
+            repository.selectTheme(BoardTheme.COLORS)
+        }
+        withRepository(file) { repository ->
+            assertEquals(BoardTheme.COLORS, repository.data.first().theme)
+        }
+    }
+
+    @Test
     fun reopensTheOriginalSaveFormatAndKeepsItsEarnedAchievement() = runBlocking {
         val file = File(folder.root, "game.json")
         val game = gameWithOneEmptyCell()
@@ -162,6 +193,7 @@ class GameRepositoryTest {
             val saved = repository.data.first()
             val resumed = checkNotNull(saved.game)
             assertEquals(Difficulty.HARD, resumed.puzzle.difficulty)
+            assertEquals(BoardTheme.NUMBERS, saved.theme)
             assertEquals(GameAids(), resumed.aids)
             assertTrue(resumed.aids.highlightRelatedCells)
             assertEquals(8, resumed.board[0])
@@ -194,14 +226,14 @@ class GameRepositoryTest {
         return GameSession("test", Puzzle(Difficulty.EASY, solution.withDigit(0, 0), solution))
     }
 
-    private suspend fun withRepository(file: File, block: suspend (GameRepository) -> Unit) {
+    private suspend fun <T> withRepository(file: File, block: suspend (GameRepository) -> T): T {
         val job = SupervisorJob()
         val store = DataStoreFactory.create(
             serializer = PlayerDataSerializer,
             scope = CoroutineScope(Dispatchers.IO + job),
             produceFile = { file },
         )
-        try {
+        return try {
             block(GameRepository(store))
         } finally {
             job.cancelAndJoin()

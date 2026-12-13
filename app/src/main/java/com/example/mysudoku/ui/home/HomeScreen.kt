@@ -44,6 +44,7 @@ internal fun HomeScreen(
     onResumeGame: () -> Unit,
     onNewGame: () -> Unit,
     onProgress: () -> Unit,
+    onThemes: () -> Unit,
 ) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
@@ -75,8 +76,13 @@ internal fun HomeScreen(
                     Text(stringResource(R.string.new_grid))
                 }
             }
-            TextButton(onClick = onProgress, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.progress))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onProgress, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.progress))
+                }
+                TextButton(onClick = onThemes, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.themes))
+                }
             }
         }
     }

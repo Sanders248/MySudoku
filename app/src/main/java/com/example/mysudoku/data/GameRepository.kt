@@ -1,12 +1,17 @@
 package com.example.mysudoku.data
 
 import androidx.datastore.core.DataStore
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.PlayerProgress
 import kotlinx.coroutines.flow.Flow
 
 internal class GameRepository(private val store: DataStore<PlayerData>) {
     val data: Flow<PlayerData> = store.data
+
+    suspend fun selectTheme(theme: BoardTheme) {
+        store.updateData { current -> current.copy(theme = theme) }
+    }
 
     suspend fun replaceGame(expectedId: String?, game: GameSession): Boolean {
         val saved = store.updateData { current ->
@@ -40,4 +45,5 @@ internal class GameRepository(private val store: DataStore<PlayerData>) {
 internal data class PlayerData(
     val game: GameSession? = null,
     val progress: PlayerProgress = PlayerProgress(),
+    val theme: BoardTheme = BoardTheme.NUMBERS,
 )
