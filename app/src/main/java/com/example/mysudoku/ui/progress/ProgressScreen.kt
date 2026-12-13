@@ -42,6 +42,7 @@ import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.LevelStats
 import com.example.mysudoku.domain.PlayerProgress
+import com.example.mysudoku.ui.components.AchievementCounter
 import com.example.mysudoku.ui.components.ScreenHeader
 import com.example.mysudoku.ui.components.descriptionResource
 import com.example.mysudoku.ui.components.durationLabel
@@ -52,8 +53,10 @@ private enum class ProgressTab(val title: Int) {
 }
 
 @Composable
-internal fun ProgressScreen(progress: PlayerProgress, onBack: () -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(ProgressTab.STATISTICS) }
+internal fun ProgressScreen(progress: PlayerProgress, startOnAchievements: Boolean, onBack: () -> Unit) {
+    var tab by rememberSaveable(startOnAchievements) {
+        mutableStateOf(if (startOnAchievements) ProgressTab.ACHIEVEMENTS else ProgressTab.STATISTICS)
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(R.string.progress), onBack)
         SecondaryTabRow(selectedTabIndex = tab.ordinal, containerColor = MaterialTheme.colorScheme.background) {
@@ -86,6 +89,9 @@ internal fun ProgressScreen(progress: PlayerProgress, onBack: () -> Unit) {
 @Composable
 private fun Achievements(progress: PlayerProgress) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+            AchievementCounter(progress, Modifier.padding(16.dp))
+        }
         SectionTitle(stringResource(R.string.timed_achievements))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (difficulty in Difficulty.entries) {

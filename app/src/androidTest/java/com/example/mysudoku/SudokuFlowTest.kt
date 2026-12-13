@@ -30,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mysudoku.data.GameRepository
 import com.example.mysudoku.data.PlayerDataSerializer
+import com.example.mysudoku.domain.Achievement
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Puzzle
 import com.example.mysudoku.domain.PuzzleGenerator
@@ -41,6 +42,7 @@ import com.example.mysudoku.ui.theme.LightColors
 import com.example.mysudoku.ui.themes.boardSwatchColor
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -95,9 +97,11 @@ class SudokuFlowTest {
         compose.onNodeWithText(string(R.string.difficulty_medium)).assertIsDisplayed()
 
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        compose.onNodeWithText(achievementCount(6)).assertIsDisplayed()
         tap(R.string.progress)
         compose.onNodeWithTag("total_wins").assertTextEquals("1")
         tap(R.string.achievements)
+        compose.onNodeWithText(achievementCount(6)).assertIsDisplayed()
         compose.onNodeWithText(string(R.string.timed_achievements)).assertIsDisplayed()
     }
 
@@ -175,12 +179,9 @@ class SudokuFlowTest {
     @Test
     fun playsWithChessPiecesAndCreditsTheThemeUsedAtVictory() {
         launchGame()
-        tap(R.string.themes)
-        tap(R.string.board_theme_chess)
-        compose.onNodeWithText(string(R.string.board_theme_chess)).assertIsSelected()
-        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
-
-        tap(R.string.new_grid)
+        tap(R.string.try_suggested_theme)
+        val chessTheme = compose.activity.getString(R.string.new_game_suggested_theme, string(R.string.board_theme_chess))
+        compose.onNodeWithText(chessTheme).assertIsDisplayed()
         tap(R.string.play)
         waitForBoard()
         val chessNames = listOf(
@@ -240,20 +241,55 @@ class SudokuFlowTest {
         assertCellState(0, R.string.cell_correct)
     }
 
+    @Test
+    fun rotatesTheHomeSuggestionOnReturnAndOpensTheSuggestedLevel() {
+        val clock = AtomicLong(0)
+        launchGame(nowEpochMillis = clock::get)
+        val firstWin = compose.activity.resources.getQuantityString(R.plurals.win_goal, 1, 1)
+        val chessGoal = compose.activity.getString(R.string.themed_achievement_title, string(R.string.board_theme_chess), firstWin)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(chessGoal)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(chessGoal).assertIsDisplayed()
+
+        tap(R.string.new_grid)
+        tap(R.string.difficulty_expert)
+        tap(R.string.cancel)
+
+        compose.onNodeWithText(achievementCount(0)).performClick()
+        compose.onNodeWithText(string(R.string.achievements)).assertIsSelected()
+        compose.onNodeWithText(achievementCount(0)).assertIsDisplayed()
+
+        clock.set(299_999)
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        compose.onNodeWithText(chessGoal).assertIsDisplayed()
+
+        clock.set(300_000)
+        compose.onNodeWithText(chessGoal).assertIsDisplayed()
+        tap(R.string.themes)
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        val timedGoal = compose.activity.getString(R.string.timed_achievement_title, string(R.string.difficulty_easy), 15)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(timedGoal)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(timedGoal).assertIsDisplayed()
+
+        tap(R.string.try_suggested_difficulty)
+        compose.onNodeWithText(string(R.string.difficulty_easy)).assertIsSelected()
+    }
+
     @After
     fun closeStore() {
         if (::model.isInitialized) model.viewModelScope.cancel()
         persistenceScope.cancel()
     }
 
-    private fun launchGame() {
+    private fun launchGame(nowEpochMillis: () -> Long = System::currentTimeMillis) {
         val save = File(compose.activity.cacheDir, "test-${UUID.randomUUID()}.json")
         val repository = GameRepository(DataStoreFactory.create(PlayerDataSerializer, scope = persistenceScope) { save })
         val knownGrid = solution.withDigit(0, 0).withDigit(1, 0)
         compose.runOnUiThread {
-            model = SudokuViewModel(repository, generator = PuzzleGenerator { difficulty, _ ->
-                Puzzle(difficulty, knownGrid, solution)
-            })
+            model = SudokuViewModel(
+                repository,
+                generator = PuzzleGenerator { difficulty, _ -> Puzzle(difficulty, knownGrid, solution) },
+                nowEpochMillis = nowEpochMillis,
+            )
         }
         compose.setContent { SudokuApp(model) }
     }
@@ -265,6 +301,9 @@ class SudokuFlowTest {
     }
 
     private fun string(id: Int): String = compose.activity.getString(id)
+
+    private fun achievementCount(unlocked: Int): String =
+        compose.activity.getString(R.string.achievement_amount, unlocked, Achievement.entries.size)
 
     private fun cellSymbol(row: Int, column: Int, name: Int): String =
         compose.activity.getString(R.string.cell_symbol, row, column, string(name))

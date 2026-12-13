@@ -3,6 +3,7 @@ package com.example.mysudoku.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.Serializer
 import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.AchievementSuggestion
 import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.CELL_COUNT
@@ -22,7 +23,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 7
+private const val FORMAT_VERSION = 8
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -50,6 +51,7 @@ private data class SavedPlayer(
     val theme: String = BoardTheme.NUMBERS.name,
     val appearance: String = AppAppearance.SYSTEM.name,
     val winsByTheme: Map<String, Int> = emptyMap(),
+    val achievementSuggestion: SavedAchievementSuggestion? = null,
 ) {
     constructor(data: PlayerData) : this(
         formatVersion = FORMAT_VERSION,
@@ -61,6 +63,7 @@ private data class SavedPlayer(
         theme = data.theme.name,
         appearance = data.appearance.name,
         winsByTheme = data.progress.winsByTheme.mapKeys { it.key.name },
+        achievementSuggestion = data.achievementSuggestion?.let(::SavedAchievementSuggestion),
     )
 
     fun toPlayerData(): PlayerData {
@@ -87,7 +90,26 @@ private data class SavedPlayer(
             progress = progress.copy(earned = earned),
             theme = BoardTheme.entries.firstOrNull { it.name == savedTheme } ?: BoardTheme.NUMBERS,
             appearance = AppAppearance.entries.firstOrNull { it.name == appearance } ?: AppAppearance.SYSTEM,
+            achievementSuggestion = achievementSuggestion?.toSuggestion(),
         )
+    }
+}
+
+@Serializable
+private data class SavedAchievementSuggestion(
+    val achievementId: String,
+    val shownAtMillis: Long,
+    val lastTheme: String? = null,
+) {
+    constructor(suggestion: AchievementSuggestion) : this(
+        achievementId = suggestion.achievement.id,
+        shownAtMillis = suggestion.shownAtMillis,
+        lastTheme = suggestion.lastTheme?.name,
+    )
+
+    fun toSuggestion(): AchievementSuggestion? {
+        val achievement = Achievement.entries.firstOrNull { it.id == achievementId } ?: return null
+        return AchievementSuggestion(achievement, shownAtMillis, BoardTheme.entries.firstOrNull { it.name == lastTheme })
     }
 }
 

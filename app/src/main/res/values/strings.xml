@@ -78,6 +78,12 @@
         <item quantity="other">%d grilles résolues</item>
     </plurals>
     <string name="achievements">Succès</string>
+    <string name="achievement_counter_title">Succès débloqués</string>
+    <string name="view_achievements">Voir les succès</string>
+    <string name="suggested_achievement">Objectif suggéré</string>
+    <string name="try_suggested_theme">Essayer ce thème</string>
+    <string name="try_suggested_difficulty">Essayer ce niveau</string>
+    <string name="new_game_suggested_theme">Thème de la grille · %1$s</string>
     <string name="statistics">Statistiques</string>
     <string name="timed_achievements">Chrono par difficulté</string>
     <string name="aid_achievements">Avec ou sans aide</string>

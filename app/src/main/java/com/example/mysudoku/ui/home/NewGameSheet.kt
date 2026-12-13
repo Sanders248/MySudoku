@@ -57,6 +57,12 @@ internal fun NewGameSheet(state: NewGameState, options: NewGameOptions, viewMode
             when (state) {
                 NewGameState.Choosing -> {
                     DifficultyPicker(options.difficulty, viewModel::chooseDifficulty)
+                    if (options.theme != null) {
+                        Text(
+                            text = stringResource(R.string.new_game_suggested_theme, stringResource(options.theme.titleResource)),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     HorizontalDivider()
                     Text(
                         text = stringResource(R.string.game_aids),

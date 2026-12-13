@@ -105,10 +105,10 @@ class GameRepositoryTest {
             val game = gameWithOneEmptyCell()
             val next = game.copy(id = "next")
             repository.replaceGame(expectedId = null, game)
-            assertTrue(repository.replaceGame(expectedId = game.id, next))
-            assertFalse(repository.replaceGame(expectedId = game.id, game.copy(id = "stale")))
+            assertTrue(repository.replaceGame(expectedId = game.id, next, theme = BoardTheme.FRUITS))
+            assertFalse(repository.replaceGame(expectedId = game.id, game.copy(id = "stale"), theme = BoardTheme.CHESS))
             repository.play(game.id, 500) { it.enterDigit(0, 5) }
-            assertEquals(PlayerData(game = next), repository.data.first())
+            assertEquals(PlayerData(game = next, theme = BoardTheme.FRUITS), repository.data.first())
         }
     }
 
@@ -188,6 +188,28 @@ class GameRepositoryTest {
         }
         withRepository(file) { repository ->
             assertEquals(PlayerData(game = game, theme = BoardTheme.FRUITS, appearance = AppAppearance.DARK), repository.data.first())
+        }
+    }
+
+    @Test
+    fun keepsTheSuggestionAndItsRotationAcrossReloads() = runBlocking {
+        val file = File(folder.root, "theme.json")
+        file.writeText("""{"formatVersion": 7}""")
+        val first = withRepository(file) { repository ->
+            repository.refreshAchievementSuggestion(nowMillis = 1_000)
+            checkNotNull(repository.data.first().achievementSuggestion)
+        }
+        assertEquals(Achievement.ThemeWins(BoardTheme.CHESS, 1), first.achievement)
+
+        withRepository(file) { repository ->
+            repository.refreshAchievementSuggestion(nowMillis = 300_999)
+            assertEquals(first, repository.data.first().achievementSuggestion)
+            repository.refreshAchievementSuggestion(nowMillis = 301_000)
+            assertEquals(Achievement.Time(Difficulty.EASY, 15), repository.data.first().achievementSuggestion?.achievement)
+        }
+        withRepository(file) { repository ->
+            repository.refreshAchievementSuggestion(nowMillis = 601_000)
+            assertEquals(Achievement.ThemeWins(BoardTheme.SPORTS, 1), repository.data.first().achievementSuggestion?.achievement)
         }
     }
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mysudoku.data.GameRepository
 import com.example.mysudoku.data.PlayerData
+import com.example.mysudoku.domain.Achievement
 import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
@@ -39,6 +40,7 @@ internal data class SudokuUiState(
 internal data class NewGameOptions(
     val difficulty: Difficulty = Difficulty.EASY,
     val aids: GameAids = GameAids(highlightMatchingDigits = true, disableCompletedDigits = true),
+    val theme: BoardTheme? = null,
 )
 
 internal sealed interface NewGameState {
@@ -58,6 +60,7 @@ internal class SudokuViewModel(
     private val generator: PuzzleGenerator = SudokuGenerator(),
     private val generationDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val nowMillis: () -> Long = SystemClock::elapsedRealtime,
+    private val nowEpochMillis: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(SudokuUiState())
     val uiState = _uiState.asStateFlow()
@@ -85,8 +88,19 @@ internal class SudokuViewModel(
         }
     }
 
-    fun openNewGame() {
-        if (_uiState.value.newGame == NewGameState.Closed) setNewGame(NewGameState.Choosing)
+    fun onHomeShown() = save { repository.refreshAchievementSuggestion(nowEpochMillis()) }
+
+    fun openNewGame(suggestion: Achievement? = null) {
+        _uiState.update { state ->
+            if (state.newGame != NewGameState.Closed) return@update state
+            state.copy(
+                newGame = NewGameState.Choosing,
+                newGameOptions = state.newGameOptions.copy(
+                    difficulty = (suggestion as? Achievement.Time)?.difficulty ?: state.newGameOptions.difficulty,
+                    theme = (suggestion as? Achievement.ThemeWins)?.theme,
+                ),
+            )
+        }
     }
 
     fun chooseDifficulty(difficulty: Difficulty) = updateNewGameOptions { copy(difficulty = difficulty) }
@@ -213,7 +227,7 @@ internal class SudokuViewModel(
                 }
                 setNewGame(NewGameState.Saving(difficulty))
                 val game = GameSession(id = UUID.randomUUID().toString(), puzzle = puzzle, aids = options.aids)
-                if (repository.replaceGame(expectedGameId, game)) {
+                if (repository.replaceGame(expectedGameId, game, theme = options.theme)) {
                     setNewGame(NewGameState.Ready(game.id))
                 } else {
                     setNewGame(NewGameState.Failed)

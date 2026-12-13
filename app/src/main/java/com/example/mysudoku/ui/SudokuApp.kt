@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
@@ -42,6 +44,7 @@ import kotlinx.serialization.Serializable
 @Serializable private data object Home : NavKey
 @Serializable private data object Play : NavKey
 @Serializable private data object Progress : NavKey
+@Serializable private data object Achievements : NavKey
 @Serializable private data object Themes : NavKey
 
 @Composable
@@ -66,6 +69,10 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
     val snackbar = remember { SnackbarHostState() }
     val saveError = stringResource(R.string.save_failed)
     val ready = state.newGame as? NewGameState.Ready
+
+    if (destination == Home && player != null && !state.readFailed && game?.victory == null && state.newGame == NewGameState.Closed) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onHomeShown() }
+    }
 
     LaunchedEffect(player != null, game?.id, game?.victory, ready, destination) {
         when {
@@ -100,9 +107,13 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
                             when (key) {
                                 Home -> HomeScreen(
                                     game = currentGame,
+                                    progress = current.progress,
+                                    suggestion = current.achievementSuggestion?.achievement?.takeUnless(current.progress::unlocked),
                                     onResumeGame = { if (backStack.last() == Home) backStack.add(Play) },
-                                    onNewGame = viewModel::openNewGame,
+                                    onNewGame = { viewModel.openNewGame() },
+                                    onTrySuggestion = { viewModel.openNewGame(it) },
                                     onProgress = { if (backStack.last() == Home) backStack.add(Progress) },
+                                    onAchievements = { if (backStack.last() == Home) backStack.add(Achievements) },
                                     onThemes = { if (backStack.last() == Home) backStack.add(Themes) },
                                 )
                                 Play -> if (currentGame != null) {
@@ -116,8 +127,8 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
                                         },
                                     )
                                 }
-                                Progress -> ProgressScreen(current.progress) {
-                                    if (backStack.last() == Progress) backStack.removeLastOrNull()
+                                Progress, Achievements -> ProgressScreen(current.progress, startOnAchievements = key == Achievements) {
+                                    if (backStack.last() == key) backStack.removeLastOrNull()
                                 }
                                 Themes -> ThemesScreen(
                                     selected = current.theme,
@@ -138,7 +149,7 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
     if (game?.victory != null && destination == Play && state.newGame == NewGameState.Closed) {
         VictoryDialog(
             game = game,
-            onNewGame = viewModel::openNewGame,
+            onNewGame = { viewModel.openNewGame() },
             onHome = { viewModel.dismissVictory(game.id) },
         )
     }

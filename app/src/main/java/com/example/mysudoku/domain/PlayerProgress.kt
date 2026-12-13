@@ -22,6 +22,7 @@ internal data class PlayerProgress(
     val winsByTheme: Map<BoardTheme, Int> = emptyMap(),
 ) {
     val completed: Int get() = levels.values.sumOf { it.completed }
+    val unlockedAchievementCount: Int get() = Achievement.entries.count(::unlocked)
 
     operator fun get(difficulty: Difficulty): LevelStats = levels[difficulty] ?: LevelStats()
 
