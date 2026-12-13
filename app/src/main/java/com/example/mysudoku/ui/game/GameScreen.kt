@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.CELL_COUNT
 import com.example.mysudoku.domain.EMPTY_CELL
+import com.example.mysudoku.domain.GRID_SIZE
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.ui.SudokuViewModel
 import com.example.mysudoku.ui.components.ScreenHeader
@@ -75,6 +77,9 @@ private fun GameScreen(
     onUndo: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val completedDigits = remember(game.board, game.puzzle.solution, game.aids) {
+        (1..GRID_SIZE).filter(game::isDigitDisabled).toSet()
+    }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(game.puzzle.difficulty.titleResource), onBack) { GameTime(elapsedMillis) }
 
@@ -86,6 +91,7 @@ private fun GameScreen(
                     canEnter = editable,
                     canErase = editable && game.board[selectedCell] != EMPTY_CELL,
                     canUndo = game.victory == null && game.moves.isNotEmpty(),
+                    completedDigits = completedDigits,
                     onDigit = onDigit,
                     onUndo = onUndo,
                     modifier = modifier,

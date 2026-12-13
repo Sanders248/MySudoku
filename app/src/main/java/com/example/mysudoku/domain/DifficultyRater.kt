@@ -23,7 +23,9 @@ internal object DifficultyRater {
             when {
                 logic.placeNakedSingle() -> Unit
                 logic.placeHiddenSingle() -> hardest = maxOf(hardest, Difficulty.MEDIUM)
-                logic.removePointingCandidates() || logic.removeNakedPair() -> hardest = Difficulty.HARD
+                logic.removePointingCandidates() -> hardest = maxOf(hardest, Difficulty.ADVANCED)
+                logic.removeNakedPair() || logic.removeHiddenPair() -> hardest = maxOf(hardest, Difficulty.HARD)
+                logic.removeXWing() -> hardest = Difficulty.EXPERT
                 else -> return null
             }
         }
@@ -90,6 +92,63 @@ internal object DifficultyRater {
                 }
             }
             return false
+        }
+
+        fun removeHiddenPair(): Boolean {
+            for (unit in units) {
+                val positionsByDigit = IntArray(GRID_SIZE) { candidatePositions(unit, digitBit(it + 1)) }
+                for (first in 0 until GRID_SIZE - 1) {
+                    val positions = positionsByDigit[first]
+                    if (positions.countOneBits() != 2) continue
+                    for (second in first + 1 until GRID_SIZE) {
+                        if (positionsByDigit[second] != positions) continue
+                        val firstCell = unit[positions.countTrailingZeroBits()]
+                        val secondCell = unit[(positions xor positions.takeLowestOneBit()).countTrailingZeroBits()]
+                        val pair = digitBit(first + 1) or digitBit(second + 1)
+                        if (candidates[firstCell] == pair && candidates[secondCell] == pair) continue
+                        candidates[firstCell] = pair
+                        candidates[secondCell] = pair
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        fun removeXWing(): Boolean = removeXWing(rows, columns) || removeXWing(columns, rows)
+
+        private fun removeXWing(baseUnits: List<IntArray>, crossingUnits: List<IntArray>): Boolean {
+            for (digit in 1..GRID_SIZE) {
+                val bit = digitBit(digit)
+                val positionsByUnit = IntArray(GRID_SIZE) { candidatePositions(baseUnits[it], bit) }
+                for (first in 0 until GRID_SIZE - 1) {
+                    val positions = positionsByUnit[first]
+                    if (positions.countOneBits() != 2) continue
+                    for (second in first + 1 until GRID_SIZE) {
+                        if (positionsByUnit[second] != positions) continue
+                        // The digit occupies the two crossing units at the four corners of this rectangle.
+                        var changed = false
+                        for (crossing in 0 until GRID_SIZE) {
+                            if (positions and (1 shl crossing) == 0) continue
+                            val firstCorner = baseUnits[first][crossing]
+                            val secondCorner = baseUnits[second][crossing]
+                            if (removeFrom(crossingUnits[crossing], bit) { it != firstCorner && it != secondCorner }) {
+                                changed = true
+                            }
+                        }
+                        if (changed) return true
+                    }
+                }
+            }
+            return false
+        }
+
+        private fun candidatePositions(unit: IntArray, digit: Int): Int {
+            var positions = 0
+            for (offset in unit.indices) {
+                if (candidates[unit[offset]] and digit != 0) positions = positions or (1 shl offset)
+            }
+            return positions
         }
 
         private fun place(cell: Int, bit: Int) {

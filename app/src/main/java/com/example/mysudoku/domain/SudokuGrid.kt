@@ -6,7 +6,7 @@ internal const val CELL_COUNT = GRID_SIZE * GRID_SIZE
 internal const val EMPTY_CELL = 0
 internal const val ALL_DIGITS = 0b111111111
 
-internal enum class Difficulty { EASY, MEDIUM, HARD }
+internal enum class Difficulty { EASY, MEDIUM, ADVANCED, HARD, EXPERT }
 
 /** An immutable, row-major grid. Zero denotes an empty cell. */
 @JvmInline

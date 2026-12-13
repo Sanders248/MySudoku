@@ -18,6 +18,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.EMPTY_CELL
@@ -27,10 +29,12 @@ internal fun GameKeypad(
     canEnter: Boolean,
     canErase: Boolean,
     canUndo: Boolean,
+    completedDigits: Set<Int>,
     onDigit: (Int) -> Unit,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val completedDescription = stringResource(R.string.digit_completed)
     BoxWithConstraints(modifier.widthIn(max = 496.dp).fillMaxWidth()) {
         val numbers = when {
             maxWidth >= 480.dp -> listOf(1..9)
@@ -42,10 +46,12 @@ internal fun GameKeypad(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (row.count() == 4) Box(Modifier.weight(0.5f))
                     for (digit in row) {
+                        val completed = digit in completedDigits
                         FilledTonalButton(
                             onClick = { onDigit(digit) },
-                            enabled = canEnter,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("digit_$digit"),
+                            enabled = canEnter && !completed,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("digit_$digit")
+                                .semantics { if (completed) stateDescription = completedDescription },
                             shape = RoundedCornerShape(12.dp),
                             contentPadding = PaddingValues(horizontal = 0.dp),
                         ) {

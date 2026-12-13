@@ -18,18 +18,26 @@ internal data class LevelStats(
     )
 }
 
-internal data class PlayerProgress(val levels: Map<Difficulty, LevelStats> = emptyMap()) {
+internal data class PlayerProgress(
+    val levels: Map<Difficulty, LevelStats> = emptyMap(),
+    val earned: Set<Achievement> = emptySet(),
+) {
     val completed: Int get() = levels.values.sumOf { it.completed }
 
     operator fun get(difficulty: Difficulty): LevelStats = levels[difficulty] ?: LevelStats()
 
-    fun amount(achievement: Achievement): Int = when (achievement) {
-        Achievement.FIRST_GRID, Achievement.TEN_GRIDS -> completed
-        Achievement.ALL_LEVELS -> levels.values.count { it.completed > 0 }
-    }.coerceAtMost(achievement.target)
+    fun amount(achievement: Achievement): Int {
+        if (achievement in earned) return achievement.target
+        return when (achievement) {
+            Achievement.FIRST_GRID, Achievement.TEN_GRIDS -> completed
+            Achievement.ALL_LEVELS -> levels.values.count { it.completed > 0 }
+        }.coerceAtMost(achievement.target)
+    }
 
     fun unlocked(achievement: Achievement): Boolean = amount(achievement) == achievement.target
 
-    fun record(difficulty: Difficulty, durationMillis: Long): PlayerProgress =
-        copy(levels = levels + (difficulty to get(difficulty).record(durationMillis)))
+    fun record(difficulty: Difficulty, durationMillis: Long): PlayerProgress {
+        val updated = copy(levels = levels + (difficulty to get(difficulty).record(durationMillis)))
+        return updated.copy(earned = Achievement.entries.filterTo(mutableSetOf(), updated::unlocked))
+    }
 }

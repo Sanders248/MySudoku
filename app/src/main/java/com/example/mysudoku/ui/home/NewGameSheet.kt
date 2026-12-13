@@ -2,20 +2,25 @@ package com.example.mysudoku.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -25,11 +30,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.Difficulty
+import com.example.mysudoku.ui.NewGameOptions
 import com.example.mysudoku.ui.NewGameState
 import com.example.mysudoku.ui.SudokuViewModel
 import com.example.mysudoku.ui.components.descriptionResource
@@ -37,7 +44,7 @@ import com.example.mysudoku.ui.components.titleResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun NewGameSheet(state: NewGameState, viewModel: SudokuViewModel) {
+internal fun NewGameSheet(state: NewGameState, options: NewGameOptions, viewModel: SudokuViewModel) {
     val canDismiss by rememberUpdatedState(state !is NewGameState.Saving && state !is NewGameState.Ready)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true) { target ->
         target != SheetValue.Hidden || canDismiss
@@ -49,15 +56,35 @@ internal fun NewGameSheet(state: NewGameState, viewModel: SudokuViewModel) {
         ) {
             when (state) {
                 NewGameState.Choosing -> {
-                    SheetTitle(stringResource(R.string.choose_difficulty))
-                    Difficulty.entries.forEach { difficulty ->
-                        DifficultyOption(difficulty) { viewModel.chooseDifficulty(difficulty) }
-                    }
-                    TextButton(onClick = viewModel::closeNewGame, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                        Text(stringResource(R.string.cancel))
+                    DifficultyPicker(options.difficulty, viewModel::chooseDifficulty)
+                    HorizontalDivider()
+                    Text(
+                        text = stringResource(R.string.game_aids),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    AidOption(
+                        title = stringResource(R.string.highlight_matching_digits),
+                        details = stringResource(R.string.highlight_matching_digits_details),
+                        enabled = options.aids.highlightMatchingDigits,
+                        onChange = viewModel::setHighlightMatchingDigits,
+                    )
+                    AidOption(
+                        title = stringResource(R.string.disable_completed_digits),
+                        details = stringResource(R.string.disable_completed_digits_details),
+                        enabled = options.aids.disableCompletedDigits,
+                        onChange = viewModel::setDisableCompletedDigits,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = viewModel::closeNewGame, modifier = Modifier.heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                        Button(onClick = viewModel::startNewGame, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                            Text(stringResource(R.string.play))
+                        }
                     }
                 }
-                is NewGameState.Confirm -> {
+                NewGameState.Confirm -> {
                     SheetTitle(stringResource(R.string.replace_game_title))
                     Text(stringResource(R.string.replace_game_details))
                     Button(onClick = viewModel::confirmReplacement, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -75,7 +102,7 @@ internal fun NewGameSheet(state: NewGameState, viewModel: SudokuViewModel) {
                 }
                 is NewGameState.Saving -> GenerationStatus(state.difficulty)
                 is NewGameState.Ready -> GenerationStatus()
-                is NewGameState.Failed -> {
+                NewGameState.Failed -> {
                     SheetTitle(stringResource(R.string.generation_failed))
                     Button(onClick = viewModel::retryGeneration, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.retry))
@@ -91,21 +118,46 @@ internal fun NewGameSheet(state: NewGameState, viewModel: SudokuViewModel) {
 }
 
 @Composable
-private fun DifficultyOption(difficulty: Difficulty, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large,
+private fun DifficultyPicker(selected: Difficulty, onSelect: (Difficulty) -> Unit) {
+    Column {
+        SheetTitle(stringResource(R.string.choose_difficulty))
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Difficulty.entries.forEach { difficulty ->
+                FilterChip(
+                    selected = selected == difficulty,
+                    onClick = { onSelect(difficulty) },
+                    label = { Text(stringResource(difficulty.titleResource)) },
+                )
+            }
+        }
+        Text(
+            text = stringResource(selected.descriptionResource),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun AidOption(title: String, details: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 13.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(stringResource(difficulty.titleResource), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(
-                text = stringResource(difficulty.descriptionResource),
+                text = details,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Switch(checked = enabled, onCheckedChange = null)
     }
 }
 

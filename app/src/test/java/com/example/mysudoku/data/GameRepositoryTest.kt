@@ -3,6 +3,7 @@ package com.example.mysudoku.data
 import androidx.datastore.core.DataStoreFactory
 import com.example.mysudoku.domain.Achievement
 import com.example.mysudoku.domain.Difficulty
+import com.example.mysudoku.domain.GameAids
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.PlayerProgress
 import com.example.mysudoku.domain.Puzzle
@@ -95,9 +96,65 @@ class GameRepositoryTest {
         assertEquals(5_000L, progress[Difficulty.EASY].averageMillis)
         assertFalse(progress.unlocked(Achievement.ALL_LEVELS))
         progress = progress.record(Difficulty.MEDIUM, 8_000).record(Difficulty.HARD, 9_000)
+        assertFalse(progress.unlocked(Achievement.ALL_LEVELS))
+        progress = progress.record(Difficulty.ADVANCED, 9_000).record(Difficulty.EXPERT, 10_000)
         assertTrue(progress.unlocked(Achievement.ALL_LEVELS))
-        repeat(6) { progress = progress.record(Difficulty.EASY, 5_000) }
+        repeat(4) { progress = progress.record(Difficulty.EASY, 5_000) }
         assertTrue(progress.unlocked(Achievement.TEN_GRIDS))
+    }
+
+    @Test
+    fun savesTheSelectedAidsAndNewDifficulty() = runBlocking {
+        val file = File(folder.root, "game.json")
+        val game = gameWithOneEmptyCell().let {
+            it.copy(puzzle = it.puzzle.copy(difficulty = Difficulty.EXPERT), aids = GameAids(disableCompletedDigits = true))
+        }
+        withRepository(file) { repository ->
+            assertTrue(repository.replaceGame(expectedId = null, game))
+        }
+        withRepository(file) { repository ->
+            assertEquals(game, repository.data.first().game)
+        }
+    }
+
+    @Test
+    fun reopensTheOriginalSaveFormatAndKeepsItsEarnedAchievement() = runBlocking {
+        val file = File(folder.root, "game.json")
+        val game = gameWithOneEmptyCell()
+        file.writeText(
+            """
+            {
+              "formatVersion": 1,
+              "game": {
+                "id": "${game.id}", "difficulty": "HARD",
+                "givens": "${game.puzzle.givens.encoded}", "solution": "${game.puzzle.solution.encoded}",
+                "board": "${game.board.withDigit(0, 8).encoded}",
+                "moves": [{"cell": 0, "previousDigit": 0}], "elapsedMillis": 3500, "victory": null
+              },
+              "levels": {
+                "EASY": {"completed": 1, "totalMillis": 2000, "bestMillis": 2000},
+                "MEDIUM": {"completed": 1, "totalMillis": 3000, "bestMillis": 3000},
+                "HARD": {"completed": 1, "totalMillis": 4000, "bestMillis": 4000}
+              }
+            }
+            """.trimIndent(),
+        )
+        withRepository(file) { repository ->
+            val saved = repository.data.first()
+            val resumed = checkNotNull(saved.game)
+            assertEquals(Difficulty.HARD, resumed.puzzle.difficulty)
+            assertEquals(GameAids(), resumed.aids)
+            assertEquals(8, resumed.board[0])
+            assertEquals(0, resumed.undo().board[0])
+            repository.checkpoint(resumed.id, 4_000)
+        }
+        withRepository(file) { repository ->
+            val saved = repository.data.first()
+            assertEquals(4_000L, saved.game?.elapsedMillis)
+            assertEquals(3, saved.progress.completed)
+            assertEquals(4_000L, saved.progress[Difficulty.HARD].bestMillis)
+            assertTrue(saved.progress.unlocked(Achievement.ALL_LEVELS))
+        }
     }
 
     @Test

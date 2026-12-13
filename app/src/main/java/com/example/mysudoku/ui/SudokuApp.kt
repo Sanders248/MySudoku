@@ -116,7 +116,7 @@ internal fun SudokuApp(viewModel: SudokuViewModel) {
             onHome = { viewModel.dismissVictory(game.id) },
         )
     }
-    if (state.newGame != NewGameState.Closed) NewGameSheet(state.newGame, viewModel)
+    if (state.newGame != NewGameState.Closed) NewGameSheet(state.newGame, state.newGameOptions, viewModel)
 }
 
 @Composable

@@ -11,14 +11,18 @@ import com.example.mysudoku.domain.Difficulty
 internal val Difficulty.titleResource: Int get() = when (this) {
     Difficulty.EASY -> R.string.difficulty_easy
     Difficulty.MEDIUM -> R.string.difficulty_medium
+    Difficulty.ADVANCED -> R.string.difficulty_advanced
     Difficulty.HARD -> R.string.difficulty_hard
+    Difficulty.EXPERT -> R.string.difficulty_expert
 }
 
 @get:StringRes
 internal val Difficulty.descriptionResource: Int get() = when (this) {
     Difficulty.EASY -> R.string.difficulty_easy_description
     Difficulty.MEDIUM -> R.string.difficulty_medium_description
+    Difficulty.ADVANCED -> R.string.difficulty_advanced_description
     Difficulty.HARD -> R.string.difficulty_hard_description
+    Difficulty.EXPERT -> R.string.difficulty_expert_description
 }
 
 @get:StringRes

@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +56,7 @@ internal fun SudokuBoard(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
+    val matchingDigit = game.board[selectedCell].takeIf { game.aids.highlightMatchingDigits && it != EMPTY_CELL }
     BoxWithConstraints(
         modifier.clip(shape).background(colors.surface).border(1.5.dp, colors.outline, shape)
             .testTag("sudoku_board"),
@@ -65,14 +68,16 @@ internal fun SudokuBoard(
                 Row(Modifier.fillMaxWidth().weight(1f)) {
                     repeat(GRID_SIZE) { column ->
                         val cell = row * GRID_SIZE + column
+                        val digit = game.board[cell]
                         val related = row == rowOf(selectedCell) || column == columnOf(selectedCell) ||
                             boxOf(cell) == boxOf(selectedCell)
                         SudokuCell(
                             cell = cell,
-                            digit = game.board[cell],
+                            digit = digit,
                             given = game.puzzle.givens[cell] != EMPTY_CELL,
                             incorrect = game.isIncorrect(cell),
                             selected = cell == selectedCell,
+                            matchesSelection = digit == matchingDigit && cell != selectedCell,
                             related = related,
                             digitSize = digitSize,
                             onClick = { onSelectCell(cell) },
@@ -92,6 +97,7 @@ private fun SudokuCell(
     given: Boolean,
     incorrect: Boolean,
     selected: Boolean,
+    matchesSelection: Boolean,
     related: Boolean,
     digitSize: TextUnit,
     onClick: () -> Unit,
@@ -100,15 +106,16 @@ private fun SudokuCell(
     val colors = MaterialTheme.colorScheme
     val label = if (digit == EMPTY_CELL) stringResource(R.string.cell_position, rowOf(cell) + 1, columnOf(cell) + 1)
     else stringResource(R.string.cell_value, rowOf(cell) + 1, columnOf(cell) + 1, digit)
-    val description = stringResource(when {
+    val cellState = stringResource(when {
         given -> R.string.cell_given
         incorrect -> R.string.cell_incorrect
         digit == EMPTY_CELL -> R.string.cell_empty
         else -> R.string.cell_correct
     })
+    val description = if (matchesSelection) stringResource(R.string.matching_cell_state, cellState) else cellState
     val fill = when {
         incorrect -> colors.errorContainer
-        selected -> colors.primaryContainer
+        selected || matchesSelection -> colors.primaryContainer
         related -> colors.surfaceContainer
         else -> colors.surface
     }
@@ -131,6 +138,10 @@ private fun SudokuCell(
         if (selected) {
             val border = if (incorrect) colors.error else colors.primary
             Box(Modifier.fillMaxSize().padding(2.dp).border(1.5.dp, border, RoundedCornerShape(3.dp)))
+        }
+        if (matchesSelection) {
+            val marker = if (incorrect) colors.onErrorContainer else colors.primary
+            Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(5.dp).background(marker, CircleShape))
         }
         if (digit != EMPTY_CELL) {
             Text(

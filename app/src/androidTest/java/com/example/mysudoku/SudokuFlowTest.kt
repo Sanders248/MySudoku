@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -42,6 +43,7 @@ import org.junit.runner.RunWith
 class SudokuFlowTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val solution = SudokuGrid.parse("534128796619475382782639154953267418271984635846351927165843279328796541497512863")
     private lateinit var model: SudokuViewModel
 
     @Test
@@ -49,12 +51,13 @@ class SudokuFlowTest {
         launchGame()
         tap(R.string.new_grid)
         tap(R.string.difficulty_easy)
+        tap(R.string.play)
         waitForBoard()
 
         compose.onNodeWithTag("cell_2").performClick()
-        compose.onNodeWithTag("digit_8").assertIsNotEnabled()
+        compose.onNodeWithTag("digit_3").assertIsNotEnabled()
         compose.onNodeWithTag("cell_0").performClick()
-        compose.onNodeWithTag("digit_8").assertIsEnabled().performClick()
+        compose.onNodeWithTag("digit_3").assertIsEnabled().performClick()
         assertCellState(0, R.string.cell_incorrect)
         tap(R.string.erase)
         assertCellState(0, R.string.cell_empty)
@@ -69,6 +72,7 @@ class SudokuFlowTest {
 
         tap(R.string.new_grid)
         tap(R.string.difficulty_medium)
+        tap(R.string.play)
         waitForBoard()
         assertCellState(0, R.string.cell_empty)
         compose.onNodeWithText(string(R.string.difficulty_medium)).assertIsDisplayed()
@@ -83,12 +87,14 @@ class SudokuFlowTest {
         launchGame()
         tap(R.string.new_grid)
         tap(R.string.difficulty_easy)
+        tap(R.string.play)
         waitForBoard()
         compose.onNodeWithTag("digit_5").performClick()
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
 
         tap(R.string.new_grid)
         tap(R.string.difficulty_hard)
+        tap(R.string.play)
         compose.onNodeWithText(string(R.string.replace_game_title)).assertIsDisplayed()
         tap(R.string.back_to_difficulties)
         tap(R.string.cancel)
@@ -97,6 +103,46 @@ class SudokuFlowTest {
         waitForBoard()
         assertCellState(0, R.string.cell_correct)
         compose.onNodeWithText(string(R.string.difficulty_easy)).assertIsDisplayed()
+    }
+
+    @Test
+    fun selectsTheNewLevelsWithIndependentAids() {
+        launchGame()
+        tap(R.string.new_grid)
+        tap(R.string.difficulty_advanced)
+        tap(R.string.play)
+        waitForBoard()
+        compose.onNodeWithText(string(R.string.difficulty_advanced)).assertIsDisplayed()
+        compose.onNodeWithTag("digit_8").assertIsNotEnabled()
+
+        val givenFives = solution.encoded.indices.filter { it > 1 && solution[it] == 5 }
+        compose.onNodeWithTag("cell_${givenFives.first()}").performClick()
+        val matching = compose.activity.getString(R.string.matching_cell_state, string(R.string.cell_given))
+        for (cell in givenFives.drop(1)) assertCellState(cell, matching)
+
+        compose.onNodeWithTag("cell_0").performClick()
+        assertCellState(givenFives.last(), R.string.cell_given)
+        compose.onNodeWithTag("digit_5").performClick()
+        assertCellState(0, R.string.cell_correct)
+        compose.onNodeWithTag("digit_5").assertIsNotEnabled()
+        tap(R.string.undo)
+        assertCellState(0, R.string.cell_empty)
+        compose.onNodeWithTag("digit_5").assertIsEnabled()
+
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        tap(R.string.new_grid)
+        tap(R.string.difficulty_expert)
+        tap(R.string.highlight_matching_digits)
+        compose.onNodeWithText(string(R.string.highlight_matching_digits)).assertIsOff()
+        tap(R.string.disable_completed_digits)
+        compose.onNodeWithText(string(R.string.disable_completed_digits)).assertIsOff()
+        tap(R.string.play)
+        tap(R.string.replace_game)
+        waitForBoard()
+        compose.onNodeWithText(string(R.string.difficulty_expert)).assertIsDisplayed()
+        compose.onNodeWithTag("digit_8").assertIsEnabled()
+        compose.onNodeWithTag("cell_${givenFives.first()}").performClick()
+        assertCellState(givenFives.last(), R.string.cell_given)
     }
 
     @After
@@ -108,7 +154,6 @@ class SudokuFlowTest {
     private fun launchGame() {
         val save = File(compose.activity.cacheDir, "test-${UUID.randomUUID()}.json")
         val repository = GameRepository(DataStoreFactory.create(PlayerDataSerializer, scope = persistenceScope) { save })
-        val solution = SudokuGrid.parse("534128796619475382782639154953267418271984635846351927165843279328796541497512863")
         val knownGrid = solution.withDigit(0, 0).withDigit(1, 0)
         compose.runOnUiThread {
             model = SudokuViewModel(repository, generator = PuzzleGenerator { difficulty, _ ->
@@ -130,9 +175,11 @@ class SudokuFlowTest {
         compose.onAllNodesWithTag("sudoku_board").fetchSemanticsNodes().size == 1
     }
 
-    private fun assertCellState(cell: Int, id: Int) {
+    private fun assertCellState(cell: Int, id: Int) = assertCellState(cell, string(id))
+
+    private fun assertCellState(cell: Int, description: String) {
         val tag = "cell_$cell"
-        val state = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(id))
+        val state = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, description)
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasTestTag(tag) and state).fetchSemanticsNodes().isNotEmpty()
         }

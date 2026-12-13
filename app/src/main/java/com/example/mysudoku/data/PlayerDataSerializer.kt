@@ -6,6 +6,7 @@ import com.example.mysudoku.domain.Achievement
 import com.example.mysudoku.domain.CELL_COUNT
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.EMPTY_CELL
+import com.example.mysudoku.domain.GameAids
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.LevelStats
 import com.example.mysudoku.domain.Move
@@ -19,7 +20,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 1
+private const val FORMAT_VERSION = 2
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -38,21 +39,31 @@ internal object PlayerDataSerializer : Serializer<PlayerData> {
 
 @Serializable
 private data class SavedPlayer(
-    val formatVersion: Int = FORMAT_VERSION,
+    val formatVersion: Int = 1,
     val game: SavedGame? = null,
     val levels: Map<String, SavedLevel> = emptyMap(),
+    val earnedAchievements: Set<String> = emptySet(),
 ) {
     constructor(data: PlayerData) : this(
+        formatVersion = FORMAT_VERSION,
         game = data.game?.let(::SavedGame),
         levels = data.progress.levels.mapKeys { it.key.name }.mapValues { SavedLevel(it.value) },
+        earnedAchievements = data.progress.earned.mapTo(mutableSetOf(), Achievement::name),
     )
 
     fun toPlayerData(): PlayerData {
-        require(formatVersion == FORMAT_VERSION)
-        return PlayerData(
-            game = game?.toSession(),
-            progress = PlayerProgress(levels.mapKeys { Difficulty.valueOf(it.key) }.mapValues { it.value.toStats() }),
+        require(formatVersion in 1..FORMAT_VERSION)
+        val progress = PlayerProgress(
+            levels = levels.mapKeys { Difficulty.valueOf(it.key) }.mapValues { it.value.toStats() },
+            earned = earnedAchievements.mapTo(mutableSetOf(), Achievement::valueOf),
         )
+        val originalLevels = listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)
+        val earned = if (formatVersion == 1 && originalLevels.all { progress[it].completed > 0 }) {
+            progress.earned + Achievement.ALL_LEVELS
+        } else {
+            progress.earned
+        }
+        return PlayerData(game = game?.toSession(), progress = progress.copy(earned = earned))
     }
 }
 
@@ -66,6 +77,8 @@ private data class SavedGame(
     val moves: List<SavedMove>,
     val elapsedMillis: Long,
     val victory: SavedVictory?,
+    val highlightMatchingDigits: Boolean = false,
+    val disableCompletedDigits: Boolean = false,
 ) {
     constructor(game: GameSession) : this(
         id = game.id,
@@ -76,6 +89,8 @@ private data class SavedGame(
         moves = game.moves.map { SavedMove(it.cell, it.previousDigit) },
         elapsedMillis = game.elapsedMillis,
         victory = game.victory?.let { SavedVictory(it.newRecord, it.unlocked.map(Achievement::name)) },
+        highlightMatchingDigits = game.aids.highlightMatchingDigits,
+        disableCompletedDigits = game.aids.disableCompletedDigits,
     )
 
     fun toSession(): GameSession {
@@ -91,6 +106,7 @@ private data class SavedGame(
             moves = moves.map { Move(it.cell, it.previousDigit) },
             elapsedMillis = elapsedMillis,
             victory = victory?.let { Victory(it.newRecord, it.unlocked.map(Achievement::valueOf)) },
+            aids = GameAids(highlightMatchingDigits, disableCompletedDigits),
         )
     }
 }

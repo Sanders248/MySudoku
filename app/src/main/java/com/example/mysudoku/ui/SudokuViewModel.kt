@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.mysudoku.data.GameRepository
 import com.example.mysudoku.data.PlayerData
 import com.example.mysudoku.domain.Difficulty
+import com.example.mysudoku.domain.GameAids
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.PuzzleGenerator
 import com.example.mysudoku.domain.SudokuGenerator
@@ -30,16 +31,22 @@ internal data class SudokuUiState(
     val readFailed: Boolean = false,
     val writeFailed: Boolean = false,
     val newGame: NewGameState = NewGameState.Closed,
+    val newGameOptions: NewGameOptions = NewGameOptions(),
+)
+
+internal data class NewGameOptions(
+    val difficulty: Difficulty = Difficulty.EASY,
+    val aids: GameAids = GameAids(highlightMatchingDigits = true, disableCompletedDigits = true),
 )
 
 internal sealed interface NewGameState {
     data object Closed : NewGameState
     data object Choosing : NewGameState
-    data class Confirm(val difficulty: Difficulty) : NewGameState
+    data object Confirm : NewGameState
     data class Generating(val difficulty: Difficulty) : NewGameState
     data class Saving(val difficulty: Difficulty) : NewGameState
     data class Ready(val gameId: String) : NewGameState
-    data class Failed(val difficulty: Difficulty) : NewGameState
+    data object Failed : NewGameState
 }
 
 internal data class ClockReading(val gameId: String, val elapsedMillis: Long)
@@ -80,30 +87,40 @@ internal class SudokuViewModel(
         if (_uiState.value.newGame == NewGameState.Closed) setNewGame(NewGameState.Choosing)
     }
 
-    fun chooseDifficulty(difficulty: Difficulty) {
+    fun chooseDifficulty(difficulty: Difficulty) = updateNewGameOptions { copy(difficulty = difficulty) }
+
+    fun setHighlightMatchingDigits(enabled: Boolean) = updateNewGameOptions {
+        copy(aids = aids.copy(highlightMatchingDigits = enabled))
+    }
+
+    fun setDisableCompletedDigits(enabled: Boolean) = updateNewGameOptions {
+        copy(aids = aids.copy(disableCompletedDigits = enabled))
+    }
+
+    fun startNewGame() {
         val state = _uiState.value
         if (state.newGame != NewGameState.Choosing || state.player == null) return
         val game = state.player.game
         if (game != null && game.victory == null) {
-            setNewGame(NewGameState.Confirm(difficulty))
+            setNewGame(NewGameState.Confirm)
         } else {
-            generate(difficulty)
+            generate(state.newGameOptions)
         }
     }
 
     fun confirmReplacement() {
-        val choice = _uiState.value.newGame as? NewGameState.Confirm ?: return
-        generate(choice.difficulty)
+        val state = _uiState.value
+        if (state.newGame == NewGameState.Confirm) generate(state.newGameOptions)
     }
 
     fun retryGeneration() {
-        val failure = _uiState.value.newGame as? NewGameState.Failed ?: return
-        generate(failure.difficulty)
+        val state = _uiState.value
+        if (state.newGame == NewGameState.Failed) generate(state.newGameOptions)
     }
 
     fun returnToDifficulties() {
         when (_uiState.value.newGame) {
-            is NewGameState.Confirm, is NewGameState.Failed -> setNewGame(NewGameState.Choosing)
+            NewGameState.Confirm, NewGameState.Failed -> setNewGame(NewGameState.Choosing)
             else -> Unit
         }
     }
@@ -174,7 +191,8 @@ internal class SudokuViewModel(
         save { repository.play(game.id, elapsed, move) }
     }
 
-    private fun generate(difficulty: Difficulty) {
+    private fun generate(options: NewGameOptions) {
+        val difficulty = options.difficulty
         val expectedGameId = _uiState.value.player?.game?.id
         setNewGame(NewGameState.Generating(difficulty))
         generationJob = viewModelScope.launch {
@@ -184,23 +202,30 @@ internal class SudokuViewModel(
                     generator.generate(difficulty, context::ensureActive)
                 }
                 setNewGame(NewGameState.Saving(difficulty))
-                val game = GameSession(id = UUID.randomUUID().toString(), puzzle = puzzle)
+                val game = GameSession(id = UUID.randomUUID().toString(), puzzle = puzzle, aids = options.aids)
                 if (repository.replaceGame(expectedGameId, game)) {
                     setNewGame(NewGameState.Ready(game.id))
                 } else {
-                    setNewGame(NewGameState.Failed(difficulty))
+                    setNewGame(NewGameState.Failed)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: IOException) {
-                setNewGame(NewGameState.Failed(difficulty))
+                setNewGame(NewGameState.Failed)
             } catch (_: IllegalStateException) {
-                setNewGame(NewGameState.Failed(difficulty))
+                setNewGame(NewGameState.Failed)
             }
         }
     }
 
     private fun setNewGame(newGame: NewGameState) = _uiState.update { it.copy(newGame = newGame) }
+
+    private fun updateNewGameOptions(update: NewGameOptions.() -> NewGameOptions) {
+        _uiState.update { state ->
+            if (state.newGame == NewGameState.Choosing) state.copy(newGameOptions = state.newGameOptions.update())
+            else state
+        }
+    }
 
     private fun save(action: suspend () -> Unit) {
         viewModelScope.launch {
