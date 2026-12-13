@@ -3,6 +3,7 @@ package com.example.mysudoku.data
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.Serializer
 import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.CELL_COUNT
 import com.example.mysudoku.domain.Difficulty
@@ -21,7 +22,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 5
+private const val FORMAT_VERSION = 6
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -47,6 +48,7 @@ private data class SavedPlayer(
     val winsWithAids: Int = 0,
     val winsWithoutAids: Int = 0,
     val theme: String = BoardTheme.NUMBERS.name,
+    val appearance: String = AppAppearance.SYSTEM.name,
 ) {
     constructor(data: PlayerData) : this(
         formatVersion = FORMAT_VERSION,
@@ -56,6 +58,7 @@ private data class SavedPlayer(
         winsWithAids = data.progress.winsWithAids,
         winsWithoutAids = data.progress.winsWithoutAids,
         theme = data.theme.name,
+        appearance = data.appearance.name,
     )
 
     fun toPlayerData(): PlayerData {
@@ -79,6 +82,7 @@ private data class SavedPlayer(
             game = game?.toSession(),
             progress = progress.copy(earned = earned),
             theme = BoardTheme.entries.firstOrNull { it.name == savedTheme } ?: BoardTheme.NUMBERS,
+            appearance = AppAppearance.entries.firstOrNull { it.name == appearance } ?: AppAppearance.SYSTEM,
         )
     }
 }

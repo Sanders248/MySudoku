@@ -2,6 +2,7 @@ package com.example.mysudoku.data
 
 import androidx.datastore.core.DataStoreFactory
 import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.GameAids
@@ -164,6 +165,21 @@ class GameRepositoryTest {
         }
         withRepository(file) { repository ->
             assertEquals(BoardTheme.COLORS, repository.data.first().theme)
+        }
+    }
+
+    @Test
+    fun savesAppearanceIndependentlyOfTheBoardThemeAndTheGame() = runBlocking {
+        val file = File(folder.root, "theme.json")
+        file.writeText("""{"formatVersion": 5, "theme": "FRUITS"}""")
+        val game = gameWithOneEmptyCell()
+        withRepository(file) { repository ->
+            assertEquals(AppAppearance.SYSTEM, repository.data.first().appearance)
+            assertTrue(repository.replaceGame(expectedId = null, game))
+            repository.selectAppearance(AppAppearance.DARK)
+        }
+        withRepository(file) { repository ->
+            assertEquals(PlayerData(game = game, theme = BoardTheme.FRUITS, appearance = AppAppearance.DARK), repository.data.first())
         }
     }
 

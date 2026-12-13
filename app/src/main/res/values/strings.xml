@@ -11,6 +11,11 @@
     <string name="erase">Effacer</string>
     <string name="retry">Réessayer</string>
 
+    <string name="appearance">Apparence</string>
+    <string name="appearance_system">Système</string>
+    <string name="appearance_light">Clair</string>
+    <string name="appearance_dark">Sombre</string>
+
     <string name="choose_difficulty">Choisir un niveau</string>
     <string name="difficulty_easy">Facile</string>
     <string name="difficulty_medium">Moyen</string>

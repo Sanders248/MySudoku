@@ -1,6 +1,7 @@
 package com.example.mysudoku.data
 
 import androidx.datastore.core.DataStore
+import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.PlayerProgress
@@ -11,6 +12,10 @@ internal class GameRepository(private val store: DataStore<PlayerData>) {
 
     suspend fun selectTheme(theme: BoardTheme) {
         store.updateData { current -> current.copy(theme = theme) }
+    }
+
+    suspend fun selectAppearance(appearance: AppAppearance) {
+        store.updateData { current -> current.copy(appearance = appearance) }
     }
 
     suspend fun replaceGame(expectedId: String?, game: GameSession): Boolean {
@@ -46,4 +51,5 @@ internal data class PlayerData(
     val game: GameSession? = null,
     val progress: PlayerProgress = PlayerProgress(),
     val theme: BoardTheme = BoardTheme.NUMBERS,
+    val appearance: AppAppearance = AppAppearance.SYSTEM,
 )

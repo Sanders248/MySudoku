@@ -34,7 +34,8 @@ import com.example.mysudoku.domain.PuzzleGenerator
 import com.example.mysudoku.domain.SudokuGrid
 import com.example.mysudoku.ui.SudokuApp
 import com.example.mysudoku.ui.SudokuViewModel
-import com.example.mysudoku.ui.theme.MySudokuTheme
+import com.example.mysudoku.ui.theme.DarkColors
+import com.example.mysudoku.ui.theme.LightColors
 import com.example.mysudoku.ui.themes.boardSwatchColor
 import java.io.File
 import java.util.UUID
@@ -192,14 +193,35 @@ class SudokuFlowTest {
         assertCellState(0, R.string.cell_correct)
         compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_rook))
 
-        resumeWithTheme(R.string.board_theme_shapes)
+        resumeWithThemeOption(R.string.board_theme_shapes)
         compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_diamond))
 
-        resumeWithTheme(R.string.board_theme_colors)
+        resumeWithThemeOption(R.string.board_theme_colors)
         compose.onNodeWithTag("cell_0").assertContentDescriptionEquals(cellSymbol(1, 1, R.string.symbol_purple))
         compose.onNodeWithTag("digit_5").assertIsNotEnabled()
         assertSolidSwatch("cell_0", 5)
         assertSolidSwatch("digit_3", 3)
+    }
+
+    @Test
+    fun switchesAppearanceAndResumesTheSameGrid() {
+        launchGame()
+        tap(R.string.themes)
+        compose.onNodeWithText(string(R.string.appearance_system)).assertIsSelected()
+        tap(R.string.appearance_light)
+        compose.onNodeWithText(string(R.string.appearance_light)).assertIsSelected()
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+
+        tap(R.string.new_grid)
+        tap(R.string.play)
+        waitForBoard()
+        assertEquals(LightColors.surface.toArgb(), cellFill(80).toArgb())
+        compose.onNodeWithTag("digit_5").performClick()
+        assertCellState(0, R.string.cell_correct)
+
+        resumeWithThemeOption(R.string.appearance_dark)
+        assertEquals(DarkColors.surface.toArgb(), cellFill(80).toArgb())
+        assertCellState(0, R.string.cell_correct)
     }
 
     @After
@@ -217,7 +239,7 @@ class SudokuFlowTest {
                 Puzzle(difficulty, knownGrid, solution)
             })
         }
-        compose.setContent { MySudokuTheme { SudokuApp(model) } }
+        compose.setContent { SudokuApp(model) }
     }
 
     private fun tap(id: Int) {
@@ -231,10 +253,10 @@ class SudokuFlowTest {
     private fun cellSymbol(row: Int, column: Int, name: Int): String =
         compose.activity.getString(R.string.cell_symbol, row, column, string(name))
 
-    private fun resumeWithTheme(theme: Int) {
+    private fun resumeWithThemeOption(option: Int) {
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
         tap(R.string.themes)
-        compose.onNodeWithText(string(theme)).performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText(string(option)).performScrollTo().performClick().assertIsSelected()
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
         tap(R.string.resume_game)
         waitForBoard()

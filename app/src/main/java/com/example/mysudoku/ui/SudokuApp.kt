@@ -1,5 +1,6 @@
 package com.example.mysudoku.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,11 +29,13 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import com.example.mysudoku.R
+import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.ui.game.GameRoute
 import com.example.mysudoku.ui.game.VictoryDialog
 import com.example.mysudoku.ui.home.HomeScreen
 import com.example.mysudoku.ui.home.NewGameSheet
 import com.example.mysudoku.ui.progress.ProgressScreen
+import com.example.mysudoku.ui.theme.MySudokuTheme
 import com.example.mysudoku.ui.themes.ThemesScreen
 import kotlinx.serialization.Serializable
 
@@ -41,8 +45,19 @@ import kotlinx.serialization.Serializable
 @Serializable private data object Themes : NavKey
 
 @Composable
-internal fun SudokuApp(viewModel: SudokuViewModel) {
+internal fun SudokuApp(viewModel: SudokuViewModel, onDarkThemeChanged: (Boolean) -> Unit = {}) {
     val observedState = viewModel.uiState.collectAsStateWithLifecycle()
+    val darkTheme = when (observedState.value.player?.appearance ?: AppAppearance.SYSTEM) {
+        AppAppearance.SYSTEM -> isSystemInDarkTheme()
+        AppAppearance.LIGHT -> false
+        AppAppearance.DARK -> true
+    }
+    LaunchedEffect(darkTheme, onDarkThemeChanged) { onDarkThemeChanged(darkTheme) }
+    MySudokuTheme(darkTheme) { SudokuAppContent(viewModel, observedState) }
+}
+
+@Composable
+private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<SudokuUiState>) {
     val state = observedState.value
     val player = state.player
     val game = player?.game
@@ -106,7 +121,9 @@ internal fun SudokuApp(viewModel: SudokuViewModel) {
                                 }
                                 Themes -> ThemesScreen(
                                     selected = current.theme,
+                                    appearance = current.appearance,
                                     onSelect = viewModel::selectTheme,
+                                    onAppearanceChange = viewModel::selectAppearance,
                                     onBack = { if (backStack.last() == Themes) backStack.removeLastOrNull() },
                                 )
                                 else -> error("Unknown destination: $key")

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mysudoku.data.GameRepository
 import com.example.mysudoku.data.PlayerData
+import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.GameAids
@@ -151,6 +152,8 @@ internal class SudokuViewModel(
     fun dismissVictory(gameId: String) = save { repository.dismissVictory(gameId) }
 
     fun selectTheme(theme: BoardTheme) = save { repository.selectTheme(theme) }
+
+    fun selectAppearance(appearance: AppAppearance) = save { repository.selectAppearance(appearance) }
 
     fun clearWriteFailure() = _uiState.update { it.copy(writeFailed = false) }
 

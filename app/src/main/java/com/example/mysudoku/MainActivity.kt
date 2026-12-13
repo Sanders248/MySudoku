@@ -5,11 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.mysudoku.ui.SudokuApp
 import com.example.mysudoku.ui.SudokuViewModel
-import com.example.mysudoku.ui.theme.MySudokuTheme
 
 class MainActivity : ComponentActivity() {
     private val sudokuViewModel by viewModels<SudokuViewModel> {
@@ -22,8 +22,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MySudokuTheme {
-                SudokuApp(sudokuViewModel)
+            SudokuApp(sudokuViewModel) { darkTheme ->
+                val systemBars = WindowCompat.getInsetsController(window, window.decorView)
+                systemBars.isAppearanceLightStatusBars = !darkTheme
+                systemBars.isAppearanceLightNavigationBars = !darkTheme
             }
         }
     }
