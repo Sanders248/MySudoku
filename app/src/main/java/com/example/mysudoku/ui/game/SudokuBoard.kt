@@ -56,6 +56,9 @@ internal fun SudokuBoard(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(8.dp)
+    val selectedRow = rowOf(selectedCell)
+    val selectedColumn = columnOf(selectedCell)
+    val selectedBox = boxOf(selectedCell)
     val matchingDigit = game.board[selectedCell].takeIf { game.aids.highlightMatchingDigits && it != EMPTY_CELL }
     BoxWithConstraints(
         modifier.clip(shape).background(colors.surface).border(1.5.dp, colors.outline, shape)
@@ -69,8 +72,8 @@ internal fun SudokuBoard(
                     repeat(GRID_SIZE) { column ->
                         val cell = row * GRID_SIZE + column
                         val digit = game.board[cell]
-                        val related = row == rowOf(selectedCell) || column == columnOf(selectedCell) ||
-                            boxOf(cell) == boxOf(selectedCell)
+                        val related = game.aids.highlightRelatedCells &&
+                            (row == selectedRow || column == selectedColumn || boxOf(cell) == selectedBox)
                         SudokuCell(
                             cell = cell,
                             digit = digit,

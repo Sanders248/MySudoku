@@ -93,6 +93,10 @@ internal class SudokuViewModel(
         copy(aids = aids.copy(highlightMatchingDigits = enabled))
     }
 
+    fun setHighlightRelatedCells(enabled: Boolean) = updateNewGameOptions {
+        copy(aids = aids.copy(highlightRelatedCells = enabled))
+    }
+
     fun setDisableCompletedDigits(enabled: Boolean) = updateNewGameOptions {
         copy(aids = aids.copy(disableCompletedDigits = enabled))
     }

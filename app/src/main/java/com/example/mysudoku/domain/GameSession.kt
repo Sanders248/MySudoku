@@ -13,6 +13,7 @@ internal data class Victory(val newRecord: Boolean, val unlocked: List<Achieveme
 internal data class GameAids(
     val highlightMatchingDigits: Boolean = false,
     val disableCompletedDigits: Boolean = false,
+    val highlightRelatedCells: Boolean = true,
 )
 
 internal data class GameSession(

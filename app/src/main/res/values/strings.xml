@@ -24,6 +24,8 @@
     <string name="difficulty_expert_description">Croiser les candidats sur quatre cases avec la technique X-Wing</string>
     <string name="play">Jouer</string>
     <string name="game_aids">Aides de jeu</string>
+    <string name="highlight_related_cells">Lignes, colonnes et blocs</string>
+    <string name="highlight_related_cells_details">Surligne la ligne, la colonne et le bloc de la case sélectionnée.</string>
     <string name="highlight_matching_digits">Chiffres identiques</string>
     <string name="highlight_matching_digits_details">Surligne les chiffres identiques à celui de la case sélectionnée.</string>
     <string name="disable_completed_digits">Chiffres terminés</string>

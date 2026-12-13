@@ -107,7 +107,10 @@ class GameRepositoryTest {
     fun savesTheSelectedAidsAndNewDifficulty() = runBlocking {
         val file = File(folder.root, "game.json")
         val game = gameWithOneEmptyCell().let {
-            it.copy(puzzle = it.puzzle.copy(difficulty = Difficulty.EXPERT), aids = GameAids(disableCompletedDigits = true))
+            it.copy(
+                puzzle = it.puzzle.copy(difficulty = Difficulty.EXPERT),
+                aids = GameAids(disableCompletedDigits = true, highlightRelatedCells = false),
+            )
         }
         withRepository(file) { repository ->
             assertTrue(repository.replaceGame(expectedId = null, game))
@@ -144,6 +147,7 @@ class GameRepositoryTest {
             val resumed = checkNotNull(saved.game)
             assertEquals(Difficulty.HARD, resumed.puzzle.difficulty)
             assertEquals(GameAids(), resumed.aids)
+            assertTrue(resumed.aids.highlightRelatedCells)
             assertEquals(8, resumed.board[0])
             assertEquals(0, resumed.undo().board[0])
             repository.checkpoint(resumed.id, 4_000)

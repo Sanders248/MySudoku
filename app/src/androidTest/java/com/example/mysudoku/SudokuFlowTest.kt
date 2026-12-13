@@ -1,6 +1,8 @@
 package com.example.mysudoku
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -35,6 +38,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -115,6 +120,11 @@ class SudokuFlowTest {
         compose.onNodeWithText(string(R.string.difficulty_advanced)).assertIsDisplayed()
         compose.onNodeWithTag("digit_8").assertIsNotEnabled()
 
+        val highlightedFill = cellFill(1)
+        compose.onNodeWithTag("cell_40").performClick()
+        val regularFill = cellFill(1)
+        assertNotEquals(regularFill, highlightedFill)
+
         val givenFives = solution.encoded.indices.filter { it > 1 && solution[it] == 5 }
         compose.onNodeWithTag("cell_${givenFives.first()}").performClick()
         val matching = compose.activity.getString(R.string.matching_cell_state, string(R.string.cell_given))
@@ -132,6 +142,8 @@ class SudokuFlowTest {
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
         tap(R.string.new_grid)
         tap(R.string.difficulty_expert)
+        tap(R.string.highlight_related_cells)
+        compose.onNodeWithText(string(R.string.highlight_related_cells)).assertIsOff()
         tap(R.string.highlight_matching_digits)
         compose.onNodeWithText(string(R.string.highlight_matching_digits)).assertIsOff()
         tap(R.string.disable_completed_digits)
@@ -141,6 +153,7 @@ class SudokuFlowTest {
         waitForBoard()
         compose.onNodeWithText(string(R.string.difficulty_expert)).assertIsDisplayed()
         compose.onNodeWithTag("digit_8").assertIsEnabled()
+        assertEquals(regularFill, cellFill(1))
         compose.onNodeWithTag("cell_${givenFives.first()}").performClick()
         assertCellState(givenFives.last(), R.string.cell_given)
     }
@@ -173,6 +186,11 @@ class SudokuFlowTest {
 
     private fun waitForBoard() = compose.waitUntil(5_000) {
         compose.onAllNodesWithTag("sudoku_board").fetchSemanticsNodes().size == 1
+    }
+
+    private fun cellFill(cell: Int): Color {
+        val pixels = compose.onNodeWithTag("cell_$cell").captureToImage().toPixelMap()
+        return pixels[pixels.width / 4, pixels.height / 4]
     }
 
     private fun assertCellState(cell: Int, id: Int) = assertCellState(cell, string(id))

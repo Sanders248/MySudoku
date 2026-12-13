@@ -64,6 +64,12 @@ internal fun NewGameSheet(state: NewGameState, options: NewGameOptions, viewMode
                         modifier = Modifier.semantics { heading() },
                     )
                     AidOption(
+                        title = stringResource(R.string.highlight_related_cells),
+                        details = stringResource(R.string.highlight_related_cells_details),
+                        enabled = options.aids.highlightRelatedCells,
+                        onChange = viewModel::setHighlightRelatedCells,
+                    )
+                    AidOption(
                         title = stringResource(R.string.highlight_matching_digits),
                         details = stringResource(R.string.highlight_matching_digits_details),
                         enabled = options.aids.highlightMatchingDigits,

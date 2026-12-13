@@ -79,6 +79,7 @@ private data class SavedGame(
     val victory: SavedVictory?,
     val highlightMatchingDigits: Boolean = false,
     val disableCompletedDigits: Boolean = false,
+    val highlightRelatedCells: Boolean = true,
 ) {
     constructor(game: GameSession) : this(
         id = game.id,
@@ -91,6 +92,7 @@ private data class SavedGame(
         victory = game.victory?.let { SavedVictory(it.newRecord, it.unlocked.map(Achievement::name)) },
         highlightMatchingDigits = game.aids.highlightMatchingDigits,
         disableCompletedDigits = game.aids.disableCompletedDigits,
+        highlightRelatedCells = game.aids.highlightRelatedCells,
     )
 
     fun toSession(): GameSession {
@@ -106,7 +108,11 @@ private data class SavedGame(
             moves = moves.map { Move(it.cell, it.previousDigit) },
             elapsedMillis = elapsedMillis,
             victory = victory?.let { Victory(it.newRecord, it.unlocked.map(Achievement::valueOf)) },
-            aids = GameAids(highlightMatchingDigits, disableCompletedDigits),
+            aids = GameAids(
+                highlightMatchingDigits = highlightMatchingDigits,
+                disableCompletedDigits = disableCompletedDigits,
+                highlightRelatedCells = highlightRelatedCells,
+            ),
         )
     }
 }
