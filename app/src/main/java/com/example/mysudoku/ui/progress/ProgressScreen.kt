@@ -228,11 +228,11 @@ private fun AchievementCard(achievement: Achievement.Milestone, amount: Int) {
 }
 
 @Composable
-private fun AchievementMark(unlocked: Boolean, modifier: Modifier = Modifier.size(28.dp)) {
+private fun AchievementMark(unlocked: Boolean, modifier: Modifier = Modifier) {
     val fill = MaterialTheme.colorScheme.primaryContainer
     val ink = MaterialTheme.colorScheme.onPrimaryContainer
     val outline = MaterialTheme.colorScheme.outline
-    Canvas(modifier) {
+    Canvas(modifier.size(28.dp)) {
         if (unlocked) {
             drawCircle(fill)
             val middle = Offset(size.width * 0.43f, size.height * 0.66f)
