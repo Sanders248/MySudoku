@@ -55,6 +55,7 @@ internal sealed interface NewGameState {
     data class Saving(val difficulty: Difficulty) : NewGameState
     data class Ready(val gameId: String) : NewGameState
     data object Failed : NewGameState
+    data class Closing(val previous: NewGameState) : NewGameState
 }
 
 internal data class ClockReading(val gameId: String, val elapsedMillis: Long)
@@ -157,12 +158,13 @@ internal class SudokuViewModel(
         }
     }
 
-    fun closeNewGame() {
-        when (_uiState.value.newGame) {
-            is NewGameState.Saving, is NewGameState.Ready -> return
+    fun closeNewGame(animate: Boolean = false) {
+        when (val state = _uiState.value.newGame) {
+            NewGameState.Closed, is NewGameState.Saving, is NewGameState.Ready -> Unit
+            is NewGameState.Closing -> if (!animate) setNewGame(NewGameState.Closed) else Unit
             else -> {
                 generationJob?.cancel()
-                setNewGame(NewGameState.Closed)
+                setNewGame(if (animate) NewGameState.Closing(state) else NewGameState.Closed)
             }
         }
     }

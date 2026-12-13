@@ -30,6 +30,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigation3.ui.defaultPopTransitionSpec
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.ui.game.GameRoute
@@ -46,6 +47,8 @@ import kotlinx.serialization.Serializable
 @Serializable private data object Progress : NavKey
 @Serializable private data object Achievements : NavKey
 @Serializable private data object Themes : NavKey
+
+private val returnTransition = defaultPopTransitionSpec<NavKey>()
 
 @Composable
 internal fun SudokuApp(viewModel: SudokuViewModel, onDarkThemeChanged: (Boolean) -> Unit = {}) {
@@ -70,13 +73,23 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
     val saveError = stringResource(R.string.save_failed)
     val ready = state.newGame as? NewGameState.Ready
 
+    fun returnFrom(screen: NavKey) {
+        if (backStack.size < 2 || backStack.last() != screen) return
+        val currentGame = observedState.value.player?.game
+        if (screen == Play && currentGame?.victory != null) {
+            viewModel.dismissVictory(currentGame.id)
+        } else {
+            backStack.removeLastOrNull()
+        }
+    }
+
     if (destination == Home && player != null && !state.readFailed && game?.victory == null && state.newGame == NewGameState.Closed) {
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onHomeShown() }
     }
 
     LaunchedEffect(player != null, game?.id, game?.victory, ready, destination) {
         when {
-            player != null && game == null && destination == Play -> backStack.removeLastOrNull()
+            player != null && game == null && destination == Play -> returnFrom(Play)
             ready != null && game?.id == ready.gameId -> {
                 if (backStack.last() != Play) backStack.add(Play)
                 viewModel.onNewGameOpened(ready.gameId)
@@ -99,7 +112,9 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
             } else {
                 NavDisplay(
                     backStack = backStack,
-                    onBack = { backStack.removeLastOrNull() },
+                    onBack = { returnFrom(destination) },
+                    popTransitionSpec = returnTransition,
+                    predictivePopTransitionSpec = { returnTransition() },
                     entryProvider = { key ->
                         NavEntry(key) {
                             val current = observedState.value.player ?: return@NavEntry
@@ -121,21 +136,18 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
                                         game = currentGame,
                                         theme = current.theme,
                                         viewModel = viewModel,
-                                        onBack = {
-                                            if (currentGame.victory != null) viewModel.dismissVictory(currentGame.id)
-                                            else if (backStack.last() == Play) backStack.removeLastOrNull()
-                                        },
+                                        onBack = { returnFrom(key) },
                                     )
                                 }
                                 Progress, Achievements -> ProgressScreen(current.progress, startOnAchievements = key == Achievements) {
-                                    if (backStack.last() == key) backStack.removeLastOrNull()
+                                    returnFrom(key)
                                 }
                                 Themes -> ThemesScreen(
                                     selected = current.theme,
                                     appearance = current.appearance,
                                     onSelect = viewModel::selectTheme,
                                     onAppearanceChange = viewModel::selectAppearance,
-                                    onBack = { if (backStack.last() == Themes) backStack.removeLastOrNull() },
+                                    onBack = { returnFrom(key) },
                                 )
                                 else -> error("Unknown destination: $key")
                             }
@@ -152,7 +164,7 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
             visible = state.newGame == NewGameState.Closed,
             playCelebration = state.celebrationGameId == game.id,
             onNewGame = { viewModel.openNewGame() },
-            onHome = { viewModel.dismissVictory(game.id) },
+            onHome = { returnFrom(Play) },
         )
     }
     if (state.newGame != NewGameState.Closed) NewGameSheet(state.newGame, state.newGameOptions, viewModel)

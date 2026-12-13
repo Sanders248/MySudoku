@@ -1,5 +1,6 @@
 package com.example.mysudoku
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.datastore.core.DataStoreFactory
 import androidx.lifecycle.viewModelScope
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mysudoku.data.GameRepository
 import com.example.mysudoku.data.PlayerDataSerializer
@@ -38,6 +40,7 @@ import com.example.mysudoku.domain.GameSession
 import com.example.mysudoku.domain.Puzzle
 import com.example.mysudoku.domain.PuzzleGenerator
 import com.example.mysudoku.domain.SudokuGrid
+import com.example.mysudoku.ui.NewGameState
 import com.example.mysudoku.ui.SudokuApp
 import com.example.mysudoku.ui.SudokuViewModel
 import com.example.mysudoku.ui.theme.DarkColors
@@ -129,6 +132,46 @@ class SudokuFlowTest {
         compose.onNode(cancel).performClick()
         compose.onNodeWithText(string(R.string.new_record)).assertIsDisplayed()
         assertEquals(null, model.uiState.value.celebrationGameId)
+
+        pressBack()
+        compose.waitUntil(5_000) { model.uiState.value.player?.game == null }
+        compose.onNodeWithText(string(R.string.app_name)).assertIsDisplayed()
+    }
+
+    @Test
+    fun usesSystemAndOnScreenBackToReturnToTheSameHome() {
+        launchGame()
+        tap(R.string.themes)
+        val appearance = compose.onNodeWithText(string(R.string.appearance))
+        val bounds = appearance.fetchSemanticsNode().boundsInRoot
+        compose.runOnUiThread {
+            val dispatcher = compose.activity.onBackPressedDispatcher
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 550f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(280f, 550f, 0.6f, BackEventCompat.EDGE_LEFT))
+        }
+        val appName = string(R.string.app_name)
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(appName)).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(bounds, appearance.fetchSemanticsNode().boundsInRoot)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        appearance.assertIsDisplayed()
+
+        pressBack()
+        compose.onNodeWithText(appName).assertIsDisplayed()
+
+        tap(R.string.themes)
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        compose.onNodeWithText(appName).assertIsDisplayed()
+
+        tap(R.string.new_grid)
+        compose.onNodeWithText(string(R.string.choose_difficulty)).assertIsDisplayed()
+        pressBack()
+        compose.waitUntil(5_000) { model.uiState.value.newGame == NewGameState.Closed }
+        compose.onNodeWithText(appName).assertIsDisplayed()
+
+        tap(R.string.new_grid)
+        tap(R.string.cancel)
+        compose.waitUntil(5_000) { model.uiState.value.newGame == NewGameState.Closed }
+        compose.onNodeWithText(appName).assertIsDisplayed()
     }
 
     @Test

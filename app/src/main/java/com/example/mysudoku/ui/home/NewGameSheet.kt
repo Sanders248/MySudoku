@@ -1,5 +1,6 @@
 package com.example.mysudoku.ui.home
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -19,12 +20,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -45,16 +48,32 @@ import com.example.mysudoku.ui.components.titleResource
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NewGameSheet(state: NewGameState, options: NewGameOptions, viewModel: SudokuViewModel) {
+    val closing = state is NewGameState.Closing
+    val visibleState = (state as? NewGameState.Closing)?.previous ?: state
     val canDismiss by rememberUpdatedState(state !is NewGameState.Saving && state !is NewGameState.Ready)
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true) { target ->
         target != SheetValue.Hidden || canDismiss
     }
-    ModalBottomSheet(onDismissRequest = viewModel::closeNewGame, sheetState = sheet) {
+    val requestDismissal = { viewModel.closeNewGame(animate = true) }
+    LaunchedEffect(closing, sheet) {
+        if (closing) {
+            sheet.hide()
+            if (!sheet.isVisible) viewModel.closeNewGame()
+        }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = { viewModel.closeNewGame() },
+        sheetState = sheet,
+        sheetGesturesEnabled = !closing,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false, shouldDismissOnClickOutside = !closing),
+    ) {
+        BackHandler(onBack = requestDismissal)
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            when (state) {
+            when (visibleState) {
                 NewGameState.Choosing -> {
                     DifficultyPicker(options.difficulty, viewModel::chooseDifficulty)
                     if (options.theme != null) {
@@ -88,7 +107,7 @@ internal fun NewGameSheet(state: NewGameState, options: NewGameOptions, viewMode
                         onChange = viewModel::setDisableCompletedDigits,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick = viewModel::closeNewGame, modifier = Modifier.heightIn(min = 48.dp)) {
+                        TextButton(onClick = requestDismissal, modifier = Modifier.heightIn(min = 48.dp)) {
                             Text(stringResource(R.string.cancel))
                         }
                         Button(onClick = viewModel::startNewGame, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
@@ -107,12 +126,12 @@ internal fun NewGameSheet(state: NewGameState, options: NewGameOptions, viewMode
                     }
                 }
                 is NewGameState.Generating -> {
-                    GenerationStatus(state.difficulty)
-                    TextButton(onClick = viewModel::closeNewGame, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    GenerationStatus(visibleState.difficulty)
+                    TextButton(onClick = requestDismissal, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(stringResource(R.string.cancel))
                     }
                 }
-                is NewGameState.Saving -> GenerationStatus(state.difficulty)
+                is NewGameState.Saving -> GenerationStatus(visibleState.difficulty)
                 is NewGameState.Ready -> GenerationStatus()
                 NewGameState.Failed -> {
                     SheetTitle(stringResource(R.string.generation_failed))
@@ -123,7 +142,7 @@ internal fun NewGameSheet(state: NewGameState, options: NewGameOptions, viewMode
                         Text(stringResource(R.string.back_to_difficulties))
                     }
                 }
-                NewGameState.Closed -> Unit
+                NewGameState.Closed, is NewGameState.Closing -> Unit
             }
         }
     }
