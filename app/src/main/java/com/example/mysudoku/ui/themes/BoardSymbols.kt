@@ -29,19 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.BoardTheme
 
-@get:StringRes
-internal val BoardTheme.titleResource: Int get() = when (this) {
-    BoardTheme.NUMBERS -> R.string.board_theme_numbers
-    BoardTheme.CHESS -> R.string.board_theme_chess
-    BoardTheme.SPORTS -> R.string.board_theme_sports
-    BoardTheme.FLAGS -> R.string.board_theme_flags
-    BoardTheme.SHAPES -> R.string.board_theme_shapes
-    BoardTheme.COLORS -> R.string.board_theme_colors
-    BoardTheme.SOLAR_SYSTEM -> R.string.board_theme_solar_system
-    BoardTheme.FRUITS -> R.string.board_theme_fruits
-    BoardTheme.INSTRUMENTS -> R.string.board_theme_instruments
-}
-
 @Composable
 internal fun boardSymbolName(theme: BoardTheme, digit: Int): String = when (theme) {
     BoardTheme.NUMBERS -> digit.toString()

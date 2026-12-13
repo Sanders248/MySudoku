@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.LevelStats
 import com.example.mysudoku.domain.PlayerProgress
@@ -117,6 +118,8 @@ private fun Achievements(progress: PlayerProgress) {
             }
         }
 
+        ThemeAchievements(progress)
+
         SectionTitle(stringResource(R.string.milestone_achievements))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (achievement in Achievement.Milestone.entries) AchievementCard(achievement, progress.amount(achievement))
@@ -125,10 +128,42 @@ private fun Achievements(progress: PlayerProgress) {
 }
 
 @Composable
-private fun GoalGroup(title: String, goals: @Composable () -> Unit) {
-    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+private fun ThemeAchievements(progress: PlayerProgress) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(stringResource(R.string.theme_achievements))
+        Text(
+            text = stringResource(R.string.theme_achievements_rule),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        for (theme in BoardTheme.entries) {
+            val wins = progress.wins(theme)
+            GoalGroup(
+                title = stringResource(theme.titleResource),
+                modifier = Modifier.testTag("theme_wins_${theme.name}"),
+                detail = completedGridCount(wins),
+            ) {
+                for (achievement in Achievement.winsFor(theme)) {
+                    GoalBadge(
+                        label = pluralStringResource(R.plurals.grid_goal, achievement.target, achievement.target),
+                        unlocked = progress.unlocked(achievement),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalGroup(title: String, modifier: Modifier = Modifier, detail: String? = null, goals: @Composable () -> Unit) {
+    Surface(modifier = modifier, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (detail != null) {
+                    Text(detail, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 goals()
             }
@@ -175,8 +210,7 @@ private fun LevelCard(difficulty: Difficulty, stats: LevelStats) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(difficulty.titleResource), style = MaterialTheme.typography.titleMedium)
             Text(
-                text = if (stats.completed == 0) stringResource(R.string.no_completed_grids)
-                else pluralStringResource(R.plurals.level_win_count, stats.completed, stats.completed),
+                text = completedGridCount(stats.completed),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -189,6 +223,13 @@ private fun LevelCard(difficulty: Difficulty, stats: LevelStats) {
             }
         }
     }
+}
+
+@Composable
+private fun completedGridCount(completed: Int): String = if (completed == 0) {
+    stringResource(R.string.no_completed_grids)
+} else {
+    pluralStringResource(R.plurals.completed_grid_count, completed, completed)
 }
 
 @Composable

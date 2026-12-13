@@ -60,6 +60,7 @@ class GameRepositoryTest {
         val game = gameWithOneEmptyCell()
         withRepository(file) { repository ->
             repository.replaceGame(expectedId = null, game)
+            repository.selectTheme(BoardTheme.CHESS)
             val first = async { repository.play(game.id, 6_000) { it.enterDigit(0, 5) } }
             val second = async { repository.play(game.id, 6_000) { it.enterDigit(0, 5) } }
             first.await()
@@ -76,18 +77,25 @@ class GameRepositoryTest {
             assertTrue(victory.newRecord)
             assertEquals(1, saved.progress.winsWithAids)
             assertEquals(0, saved.progress.winsWithoutAids)
+            assertEquals(mapOf(BoardTheme.CHESS to 1), saved.progress.winsByTheme)
             assertEquals(
-                listOf(Achievement.Milestone.FIRST_GRID) + Achievement.timesFor(Difficulty.EASY) + Achievement.Aid.FIRST_WITH_AIDS,
+                listOf(Achievement.Milestone.FIRST_GRID) + Achievement.timesFor(Difficulty.EASY) +
+                    Achievement.Aid.FIRST_WITH_AIDS + Achievement.ThemeWins(BoardTheme.CHESS, 1),
                 victory.unlocked,
             )
 
             val withoutAids = game.copy(id = "without-aids", aids = GameAids(highlightRelatedCells = false))
             assertTrue(repository.replaceGame(expectedId = game.id, withoutAids))
+            repository.selectTheme(BoardTheme.FRUITS)
             repository.play(withoutAids.id, 600_000) { it.enterDigit(0, 5) }
             val secondWin = repository.data.first()
             assertEquals(1, secondWin.progress.winsWithAids)
             assertEquals(1, secondWin.progress.winsWithoutAids)
-            assertEquals(listOf(Achievement.Aid.FIRST_WITHOUT_AIDS), secondWin.game?.victory?.unlocked)
+            assertEquals(mapOf(BoardTheme.CHESS to 1, BoardTheme.FRUITS to 1), secondWin.progress.winsByTheme)
+            assertEquals(
+                listOf(Achievement.Aid.FIRST_WITHOUT_AIDS, Achievement.ThemeWins(BoardTheme.FRUITS, 1)),
+                secondWin.game?.victory?.unlocked,
+            )
         }
     }
 
@@ -106,18 +114,18 @@ class GameRepositoryTest {
 
     @Test
     fun progressComputesRecordsAveragesAndAchievements() {
-        var progress = PlayerProgress().record(Difficulty.EASY, 7_000, assisted = true)
-            .record(Difficulty.EASY, 3_000, assisted = true)
+        var progress = PlayerProgress().record(Difficulty.EASY, 7_000, assisted = true, theme = BoardTheme.NUMBERS)
+            .record(Difficulty.EASY, 3_000, assisted = true, theme = BoardTheme.NUMBERS)
         assertEquals(3_000L, progress[Difficulty.EASY].bestMillis)
         assertEquals(5_000L, progress[Difficulty.EASY].averageMillis)
         assertFalse(progress.unlocked(Achievement.Milestone.ALL_LEVELS))
-        progress = progress.record(Difficulty.MEDIUM, 8_000, assisted = true)
-            .record(Difficulty.HARD, 9_000, assisted = true)
+        progress = progress.record(Difficulty.MEDIUM, 8_000, assisted = true, theme = BoardTheme.NUMBERS)
+            .record(Difficulty.HARD, 9_000, assisted = true, theme = BoardTheme.NUMBERS)
         assertFalse(progress.unlocked(Achievement.Milestone.ALL_LEVELS))
-        progress = progress.record(Difficulty.ADVANCED, 9_000, assisted = true)
-            .record(Difficulty.EXPERT, 10_000, assisted = true)
+        progress = progress.record(Difficulty.ADVANCED, 9_000, assisted = true, theme = BoardTheme.NUMBERS)
+            .record(Difficulty.EXPERT, 10_000, assisted = true, theme = BoardTheme.NUMBERS)
         assertTrue(progress.unlocked(Achievement.Milestone.ALL_LEVELS))
-        repeat(4) { progress = progress.record(Difficulty.EASY, 5_000, assisted = true) }
+        repeat(4) { progress = progress.record(Difficulty.EASY, 5_000, assisted = true, theme = BoardTheme.NUMBERS) }
         assertTrue(progress.unlocked(Achievement.Milestone.TEN_GRIDS))
     }
 
@@ -225,6 +233,7 @@ class GameRepositoryTest {
             assertTrue(saved.progress.unlocked(Achievement.Time(Difficulty.EASY, 5)))
             assertEquals(0, saved.progress.winsWithAids)
             assertEquals(0, saved.progress.winsWithoutAids)
+            assertTrue(saved.progress.winsByTheme.isEmpty())
         }
     }
 

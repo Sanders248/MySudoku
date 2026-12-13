@@ -73,7 +73,7 @@
     <string name="no_completed_grids">Aucune grille résolue</string>
     <string name="best_time">Meilleur temps</string>
     <string name="average_time">Temps moyen</string>
-    <plurals name="level_win_count">
+    <plurals name="completed_grid_count">
         <item quantity="one">%d grille résolue</item>
         <item quantity="other">%d grilles résolues</item>
     </plurals>
@@ -81,9 +81,12 @@
     <string name="statistics">Statistiques</string>
     <string name="timed_achievements">Chrono par difficulté</string>
     <string name="aid_achievements">Avec ou sans aide</string>
+    <string name="theme_achievements">Victoires par thème</string>
+    <string name="theme_achievements_rule">Une victoire compte pour le thème affiché à la fin de la partie.</string>
     <string name="milestone_achievements">Étapes de progression</string>
     <string name="timed_achievement_limit">&lt; %1$d min</string>
     <string name="timed_achievement_title">%1$s en moins de %2$d min</string>
+    <string name="themed_achievement_title">%1$s · %2$s</string>
     <plurals name="wins_with_aids">
         <item quantity="one">%d victoire avec aide</item>
         <item quantity="other">%d victoires avec aide</item>
@@ -95,6 +98,10 @@
     <plurals name="win_goal">
         <item quantity="one">%d victoire</item>
         <item quantity="other">%d victoires</item>
+    </plurals>
+    <plurals name="grid_goal">
+        <item quantity="one">%d grille</item>
+        <item quantity="other">%d grilles</item>
     </plurals>
     <string name="first_grid">Première grille</string>
     <string name="first_grid_description">Résoudre une grille.</string>

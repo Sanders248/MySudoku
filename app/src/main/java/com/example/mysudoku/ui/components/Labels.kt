@@ -6,6 +6,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.Achievement
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 
 @get:StringRes
@@ -24,6 +25,19 @@ internal val Difficulty.descriptionResource: Int get() = when (this) {
     Difficulty.ADVANCED -> R.string.difficulty_advanced_description
     Difficulty.HARD -> R.string.difficulty_hard_description
     Difficulty.EXPERT -> R.string.difficulty_expert_description
+}
+
+@get:StringRes
+internal val BoardTheme.titleResource: Int get() = when (this) {
+    BoardTheme.NUMBERS -> R.string.board_theme_numbers
+    BoardTheme.CHESS -> R.string.board_theme_chess
+    BoardTheme.SPORTS -> R.string.board_theme_sports
+    BoardTheme.FLAGS -> R.string.board_theme_flags
+    BoardTheme.SHAPES -> R.string.board_theme_shapes
+    BoardTheme.COLORS -> R.string.board_theme_colors
+    BoardTheme.SOLAR_SYSTEM -> R.string.board_theme_solar_system
+    BoardTheme.FRUITS -> R.string.board_theme_fruits
+    BoardTheme.INSTRUMENTS -> R.string.board_theme_instruments
 }
 
 @get:StringRes
@@ -48,6 +62,11 @@ internal fun Achievement.title(): String = when (this) {
         if (assisted) R.plurals.wins_with_aids else R.plurals.wins_without_aids,
         target,
         target,
+    )
+    is Achievement.ThemeWins -> stringResource(
+        R.string.themed_achievement_title,
+        stringResource(theme.titleResource),
+        pluralStringResource(R.plurals.win_goal, target, target),
     )
 }
 

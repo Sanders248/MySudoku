@@ -41,6 +41,7 @@ import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.GRID_SIZE
 import com.example.mysudoku.ui.components.ScreenHeader
+import com.example.mysudoku.ui.components.titleResource
 
 @Composable
 internal fun ThemesScreen(

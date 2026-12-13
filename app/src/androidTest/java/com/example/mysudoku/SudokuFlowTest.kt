@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -29,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.mysudoku.data.GameRepository
 import com.example.mysudoku.data.PlayerDataSerializer
+import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Puzzle
 import com.example.mysudoku.domain.PuzzleGenerator
 import com.example.mysudoku.domain.SudokuGrid
@@ -171,7 +173,7 @@ class SudokuFlowTest {
     }
 
     @Test
-    fun playsWithChessPiecesAndChangesThemeWhenResumingTheGrid() {
+    fun playsWithChessPiecesAndCreditsTheThemeUsedAtVictory() {
         launchGame()
         tap(R.string.themes)
         tap(R.string.board_theme_chess)
@@ -201,6 +203,20 @@ class SudokuFlowTest {
         compose.onNodeWithTag("digit_5").assertIsNotEnabled()
         assertSolidSwatch("cell_0", 5)
         assertSolidSwatch("digit_3", 3)
+
+        compose.onNodeWithTag("cell_1").performClick()
+        compose.onNodeWithTag("digit_3").performClick()
+        val firstWin = compose.activity.resources.getQuantityString(R.plurals.win_goal, 1, 1)
+        val victoryGoal = compose.activity.getString(R.string.themed_achievement_title, string(R.string.board_theme_colors), firstWin)
+        compose.onNodeWithText(victoryGoal).assertIsDisplayed()
+
+        tap(R.string.home)
+        tap(R.string.progress)
+        tap(R.string.achievements)
+        val firstGrid = compose.activity.resources.getQuantityString(R.plurals.grid_goal, 1, 1)
+        val colorBadge = hasText(firstGrid) and hasAnyAncestor(hasTestTag("theme_wins_${BoardTheme.COLORS.name}"))
+        val unlocked = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.achievement_unlocked))
+        compose.onNode(colorBadge).performScrollTo().assertIsDisplayed().assert(unlocked)
     }
 
     @Test

@@ -22,7 +22,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 6
+private const val FORMAT_VERSION = 7
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -49,6 +49,7 @@ private data class SavedPlayer(
     val winsWithoutAids: Int = 0,
     val theme: String = BoardTheme.NUMBERS.name,
     val appearance: String = AppAppearance.SYSTEM.name,
+    val winsByTheme: Map<String, Int> = emptyMap(),
 ) {
     constructor(data: PlayerData) : this(
         formatVersion = FORMAT_VERSION,
@@ -59,6 +60,7 @@ private data class SavedPlayer(
         winsWithoutAids = data.progress.winsWithoutAids,
         theme = data.theme.name,
         appearance = data.appearance.name,
+        winsByTheme = data.progress.winsByTheme.mapKeys { it.key.name },
     )
 
     fun toPlayerData(): PlayerData {
@@ -68,8 +70,10 @@ private data class SavedPlayer(
             earned = earnedAchievements.mapTo(mutableSetOf(), Achievement::fromId),
             winsWithAids = winsWithAids,
             winsWithoutAids = winsWithoutAids,
+            winsByTheme = winsByTheme.mapKeys { BoardTheme.valueOf(it.key) },
         )
         require(winsWithAids >= 0 && winsWithoutAids >= 0 && winsWithAids.toLong() + winsWithoutAids <= progress.completed)
+        require(winsByTheme.values.all { it >= 0 } && winsByTheme.values.sumOf { it.toLong() } <= progress.completed)
         val originalLevels = listOf(Difficulty.EASY, Difficulty.MEDIUM, Difficulty.HARD)
         val earned = if (formatVersion == 1 && originalLevels.all { progress[it].completed > 0 }) {
             progress.earned + Achievement.Milestone.ALL_LEVELS

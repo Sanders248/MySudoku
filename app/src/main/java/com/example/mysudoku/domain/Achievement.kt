@@ -23,12 +23,18 @@ internal sealed interface Achievement {
         override val id: String get() = name
     }
 
+    data class ThemeWins(val theme: BoardTheme, override val target: Int) : Achievement {
+        override val id: String get() = "THEME_${theme.name}_$target"
+    }
+
     companion object {
         private val timeGoals = listOf(15, 10, 5)
+        private val themeGoals = listOf(1, 5, 10)
         fun timesFor(difficulty: Difficulty): List<Time> = timeGoals.map { Time(difficulty, it) }
+        fun winsFor(theme: BoardTheme): List<ThemeWins> = themeGoals.map { ThemeWins(theme, it) }
 
         val entries: List<Achievement> by lazy {
-            Milestone.entries + Difficulty.entries.flatMap(::timesFor) + Aid.entries
+            Milestone.entries + Difficulty.entries.flatMap(::timesFor) + Aid.entries + BoardTheme.entries.flatMap(::winsFor)
         }
         private val byId by lazy { entries.associateBy(Achievement::id) }
 
