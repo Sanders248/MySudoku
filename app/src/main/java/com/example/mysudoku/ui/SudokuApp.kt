@@ -20,6 +20,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -150,8 +151,11 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
             if (state.readFailed || player == null) {
                 LoadingSave(state.readFailed, viewModel::readPlayer)
             } else {
+                val isPlaying = destination == Play && game != null && game.victory == null &&
+                    state.newGame == NewGameState.Closed
                 NavDisplay(
                     backStack = backStack,
+                    modifier = if (isPlaying) Modifier.keepScreenOn() else Modifier,
                     onBack = { returnFrom(destination) },
                     popTransitionSpec = returnTransition,
                     predictivePopTransitionSpec = { returnTransition() },

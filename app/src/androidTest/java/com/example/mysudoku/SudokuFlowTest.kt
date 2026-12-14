@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.core.view.allViews
 import androidx.datastore.core.DataStoreFactory
 import androidx.lifecycle.viewModelScope
 import androidx.test.espresso.Espresso.pressBack
@@ -86,6 +87,7 @@ class SudokuFlowTest {
         tap(R.string.difficulty_easy)
         tap(R.string.play)
         waitForBoard()
+        assertScreenKeptOn(true)
 
         compose.onNodeWithTag("cell_2").performClick()
         compose.onNodeWithTag("digit_3").assertIsNotEnabled()
@@ -101,6 +103,7 @@ class SudokuFlowTest {
         compose.onNodeWithTag("cell_1").performClick()
         compose.onNodeWithTag("digit_3").performClick()
         compose.onNodeWithText(string(R.string.victory_title)).assertIsDisplayed()
+        assertScreenKeptOn(false)
         compose.onNodeWithText(string(R.string.new_record)).assertIsDisplayed()
         val result = model.uiState.value
         assertEquals(checkNotNull(result.player?.game).id, result.celebrationGameId)
@@ -194,6 +197,7 @@ class SudokuFlowTest {
         waitForBoard()
         compose.onNodeWithTag("digit_5").performClick()
         compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        assertScreenKeptOn(false)
 
         tap(R.string.new_grid)
         tap(R.string.difficulty_hard)
@@ -204,6 +208,7 @@ class SudokuFlowTest {
 
         tap(R.string.resume_game)
         waitForBoard()
+        assertScreenKeptOn(true)
         assertEnteredValue(0, cellValue(1, 1, 5))
         compose.onNodeWithText(string(R.string.difficulty_easy)).assertIsDisplayed()
     }
@@ -554,6 +559,13 @@ class SudokuFlowTest {
 
     private fun waitForBoard() = compose.waitUntil(5_000) {
         compose.onAllNodesWithTag("sudoku_board").fetchSemanticsNodes().size == 1
+    }
+
+    private fun assertScreenKeptOn(expected: Boolean) {
+        val window = compose.activity.window
+        compose.runOnIdle {
+            assertEquals(expected, window.decorView.allViews.any { it.keepScreenOn })
+        }
     }
 
     private fun cellFill(cell: Int): Color {
