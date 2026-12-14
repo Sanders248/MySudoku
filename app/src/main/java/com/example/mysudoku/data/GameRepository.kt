@@ -4,9 +4,13 @@ import androidx.datastore.core.DataStore
 import com.example.mysudoku.domain.AchievementSuggestion
 import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
+import com.example.mysudoku.domain.EMPTY_CELL
+import com.example.mysudoku.domain.GameMusic
 import com.example.mysudoku.domain.GameSession
+import com.example.mysudoku.domain.PlacementAudio
 import com.example.mysudoku.domain.PlayerProgress
 import com.example.mysudoku.domain.SudokuGrid
+import com.example.mysudoku.domain.audioForPlacement
 import com.example.mysudoku.domain.suggestAchievement
 import kotlinx.coroutines.flow.Flow
 
@@ -37,6 +41,23 @@ internal class GameRepository(private val store: DataStore<PlayerData>) {
 
     suspend fun play(gameId: String, elapsedMillis: Long, move: (GameSession) -> GameSession) {
         store.updateData { it.play(gameId, elapsedMillis, move) }
+    }
+
+    suspend fun enterDigit(gameId: String, elapsedMillis: Long, cell: Int, digit: Int): PlacementAudio? {
+        var audio: PlacementAudio? = null
+        store.updateData { current ->
+            val updated = current.play(gameId, elapsedMillis) { it.enterDigit(cell, digit) }
+            val game = updated.game
+            if (current.theme != BoardTheme.HARLEY || game == null || game.board == current.game?.board ||
+                digit == EMPTY_CELL || game.isIncorrect(cell)
+            ) return@updateData updated
+
+            val placement = game.audioForPlacement(cell)
+            audio = placement
+            if (placement?.music == GameMusic.FINAL_STRETCH) updated.copy(game = game.copy(finalStretchAnnounced = true))
+            else updated
+        }
+        return audio
     }
 
     suspend fun markHintUsed(gameId: String, board: SudokuGrid): Boolean {

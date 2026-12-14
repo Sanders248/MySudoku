@@ -11,6 +11,7 @@ import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.GameAids
 import com.example.mysudoku.domain.GameSession
+import com.example.mysudoku.domain.PlacementAudio
 import com.example.mysudoku.domain.PuzzleGenerator
 import com.example.mysudoku.domain.SudokuGenerator
 import com.example.mysudoku.domain.SudokuGrid
@@ -25,7 +26,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.update
@@ -60,6 +63,8 @@ internal sealed interface NewGameState {
 
 internal data class ClockReading(val gameId: String, val elapsedMillis: Long)
 
+internal data class PlacementAudioEvent(val gameId: String, val audio: PlacementAudio)
+
 internal class SudokuViewModel(
     private val repository: GameRepository,
     private val generator: PuzzleGenerator = SudokuGenerator(),
@@ -72,6 +77,9 @@ internal class SudokuViewModel(
 
     private val _clock = MutableStateFlow<ClockReading?>(null)
     val clock = _clock.asStateFlow()
+
+    private val _placementAudio = MutableSharedFlow<PlacementAudioEvent>(extraBufferCapacity = 8)
+    val placementAudio = _placementAudio.asSharedFlow()
 
     private var readJob: Job? = null
     private var generationJob: Job? = null
@@ -173,11 +181,17 @@ internal class SudokuViewModel(
         if (_uiState.value.newGame == NewGameState.Ready(gameId)) setNewGame(NewGameState.Closed)
     }
 
-    fun enterDigit(gameId: String, cell: Int, digit: Int) = play(gameId) { it.enterDigit(cell, digit) }
+    fun enterDigit(gameId: String, cell: Int, digit: Int) = play(gameId) { elapsed ->
+        repository.enterDigit(gameId, elapsed, cell, digit)?.let { audio ->
+            _placementAudio.emit(PlacementAudioEvent(gameId, audio))
+        }
+    }
 
-    fun enterNote(gameId: String, cell: Int, digit: Int) = play(gameId) { it.enterNote(cell, digit) }
+    fun enterNote(gameId: String, cell: Int, digit: Int) = play(gameId) { elapsed ->
+        repository.play(gameId, elapsed) { it.enterNote(cell, digit) }
+    }
 
-    fun undo(gameId: String) = play(gameId, GameSession::undo)
+    fun undo(gameId: String) = play(gameId) { elapsed -> repository.play(gameId, elapsed, GameSession::undo) }
 
     suspend fun requestHint(gameId: String, board: SudokuGrid): SudokuHint? {
         val game = _uiState.value.player?.game?.takeIf { it.id == gameId && it.board == board && it.victory == null }
@@ -239,10 +253,10 @@ internal class SudokuViewModel(
         return maxOf(game.elapsedMillis, active ?: lastReading ?: 0)
     }
 
-    private fun play(gameId: String, move: (GameSession) -> GameSession) {
+    private fun play(gameId: String, move: suspend (elapsedMillis: Long) -> Unit) {
         val game = _uiState.value.player?.game?.takeIf { it.id == gameId } ?: return
         val elapsed = elapsedFor(game)
-        save { repository.play(game.id, elapsed, move) }
+        save { move(elapsed) }
     }
 
     private fun generate(options: NewGameOptions) {

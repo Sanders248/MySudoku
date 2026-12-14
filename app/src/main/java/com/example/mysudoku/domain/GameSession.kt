@@ -29,6 +29,7 @@ internal data class GameSession(
     val aids: GameAids = GameAids(),
     val notes: Map<Int, Int> = emptyMap(),
     val usedHint: Boolean = false,
+    val finalStretchAnnounced: Boolean = false,
 ) {
     fun canEdit(cell: Int): Boolean =
         cell in 0 until CELL_COUNT && victory == null && puzzle.givens[cell] == EMPTY_CELL

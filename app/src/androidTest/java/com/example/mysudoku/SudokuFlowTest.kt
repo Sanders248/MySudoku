@@ -1,5 +1,9 @@
 package com.example.mysudoku
 
+import android.content.res.AssetFileDescriptor
+import android.media.AudioManager
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.Color
@@ -44,10 +48,14 @@ import com.example.mysudoku.domain.SudokuGrid
 import com.example.mysudoku.ui.NewGameState
 import com.example.mysudoku.ui.SudokuApp
 import com.example.mysudoku.ui.SudokuViewModel
+import com.example.mysudoku.ui.game.HarleyAudioPlayer
 import com.example.mysudoku.ui.theme.DarkColors
 import com.example.mysudoku.ui.theme.LightColors
 import com.example.mysudoku.ui.themes.boardSwatchColor
 import java.io.File
+import java.io.FileNotFoundException
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +66,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,6 +76,7 @@ class SudokuFlowTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val persistenceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val solution = SudokuGrid.parse("534128796619475382782639154953267418271984635846351927165843279328796541497512863")
+    private val audioFiles by lazy { File(compose.activity.cacheDir, "audio-${UUID.randomUUID()}") }
     private lateinit var model: SudokuViewModel
 
     @Test
@@ -327,6 +337,81 @@ class SudokuFlowTest {
     }
 
     @Test
+    fun playsPackagedHarleyTracksAtTheStartFinalStretchAndVictory() {
+        audioFiles.mkdirs()
+        val audio = createTestAudioFile()
+        val requestedFiles = mutableListOf<String>()
+        val givens = listOf(0, 1, 2, 9).fold(solution) { board, cell -> board.withDigit(cell, 0) }
+        launchGame(knownGrid = givens, openHarleyAsset = { path ->
+            requestedFiles.add(path)
+            if (path == "harley_audio/harley_rev.wav") throw FileNotFoundException(path)
+            val descriptor = ParcelFileDescriptor.open(audio, ParcelFileDescriptor.MODE_READ_ONLY)
+            AssetFileDescriptor(descriptor, 0, audio.length())
+        })
+        tap(R.string.themes)
+        compose.onNodeWithText(string(R.string.board_theme_harley)).performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+
+        tap(R.string.new_grid)
+        tap(R.string.play)
+        waitForBoard()
+        compose.onNodeWithTag("digit_4").assertContentDescriptionEquals(string(R.string.symbol_harley_mountain_road))
+        compose.onNodeWithTag("digit_8").assertContentDescriptionEquals(string(R.string.symbol_harley_gloves))
+        stopHarleySound()
+
+        compose.onNodeWithTag("digit_5").performClick()
+        assertEnteredValue(0, cellSymbol(1, 1, R.string.symbol_harley_handlebar))
+        stopHarleySound()
+
+        val entries = listOf(
+            Triple(1, 3, R.string.symbol_harley_exhaust),
+            Triple(2, 4, R.string.symbol_harley_mountain_road),
+            Triple(9, 6, R.string.symbol_harley_traffic_light),
+        )
+        for ((cell, digit, symbol) in entries) {
+            compose.onNodeWithTag("cell_$cell").performClick()
+            compose.onNodeWithTag("digit_$digit").performClick()
+            assertEnteredValue(cell, cellSymbol(cell / 9 + 1, cell % 9 + 1, symbol))
+        }
+        compose.onNodeWithText(string(R.string.victory_title)).assertIsDisplayed()
+        stopHarleySound()
+        compose.runOnIdle {
+            assertTrue("harley_audio/harley_rev.wav" in requestedFiles)
+            assertEquals(
+                listOf("harley_audio/cocaine.mp3", "harley_audio/allumer_le_feu.mp3", "harley_audio/we_are_the_champions.mp3"),
+                requestedFiles.filter { it.endsWith(".mp3") },
+            )
+        }
+    }
+
+    @Test
+    fun playsTheEngineTwiceWhenAGroupIsCompleted() {
+        audioFiles.mkdirs()
+        val clipDuration = 1_600L
+        val audio = createTestAudioFile(clipDuration)
+        val requestedAt = AtomicLong()
+        launchGame(openHarleyAsset = { path ->
+            if (path != "harley_audio/harley_rev.wav") throw FileNotFoundException(path)
+            requestedAt.set(SystemClock.elapsedRealtime())
+            val descriptor = ParcelFileDescriptor.open(audio, ParcelFileDescriptor.MODE_READ_ONLY)
+            AssetFileDescriptor(descriptor, 0, audio.length())
+        })
+        tap(R.string.themes)
+        compose.onNodeWithText(string(R.string.board_theme_harley)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(string(R.string.back)).performClick()
+        tap(R.string.new_grid)
+        tap(R.string.play)
+        waitForBoard()
+
+        compose.onNodeWithTag("digit_5").performClick()
+        val stopSound = hasContentDescription(string(R.string.harley_audio_stop))
+        compose.waitUntil(5_000) { compose.onAllNodes(stopSound).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(7_000) { compose.onAllNodes(stopSound).fetchSemanticsNodes().isEmpty() }
+        val elapsed = SystemClock.elapsedRealtime() - requestedAt.get()
+        assertTrue("Engine sound took ${elapsed} ms", elapsed in (2 * clipDuration - 400)..(2 * clipDuration + 1_000))
+    }
+
+    @Test
     fun switchesAppearanceAndResumesTheSameGrid() {
         launchGame()
         tap(R.string.themes)
@@ -384,12 +469,17 @@ class SudokuFlowTest {
     fun closeStore() {
         if (::model.isInitialized) model.viewModelScope.cancel()
         persistenceScope.cancel()
+        audioFiles.deleteRecursively()
     }
 
-    private fun launchGame(nowEpochMillis: () -> Long = System::currentTimeMillis, restoreVictory: Boolean = false) {
+    private fun launchGame(
+        nowEpochMillis: () -> Long = System::currentTimeMillis,
+        restoreVictory: Boolean = false,
+        knownGrid: SudokuGrid = solution.withDigit(0, 0).withDigit(1, 0),
+        openHarleyAsset: ((String) -> AssetFileDescriptor)? = null,
+    ) {
         val save = File(compose.activity.cacheDir, "test-${UUID.randomUUID()}.json")
         val repository = GameRepository(DataStoreFactory.create(PlayerDataSerializer, scope = persistenceScope) { save })
-        val knownGrid = solution.withDigit(0, 0).withDigit(1, 0)
         if (restoreVictory) {
             runBlocking {
                 val game = GameSession("restored", Puzzle(Difficulty.EASY, knownGrid, solution))
@@ -404,7 +494,29 @@ class SudokuFlowTest {
                 nowEpochMillis = nowEpochMillis,
             )
         }
-        compose.setContent { SudokuApp(model) }
+        val context = compose.activity.applicationContext
+        val audioPlayer = openHarleyAsset?.let { open -> compose.runOnUiThread { HarleyAudioPlayer(context, open) } }
+        compose.setContent { SudokuApp(model, harleyAudioPlayer = audioPlayer) }
+    }
+
+    private fun stopHarleySound() {
+        val audioManager = compose.activity.getSystemService(AudioManager::class.java)
+        compose.waitUntil(5_000) { audioManager.isMusicActive }
+        val button = compose.onNodeWithContentDescription(string(R.string.harley_audio_stop))
+        button.assertIsDisplayed().performClick()
+        compose.waitUntil(5_000) { !audioManager.isMusicActive }
+        button.assertDoesNotExist()
+    }
+
+    private fun createTestAudioFile(durationMillis: Long = 20_000L): File {
+        val sampleRate = 8_000
+        val bytesPerSample = Short.SIZE_BYTES
+        val dataSize = (durationMillis * sampleRate / 1_000L).toInt() * bytesPerSample
+        val wav = ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN)
+        wav.put("RIFF".toByteArray()).putInt(36 + dataSize).put("WAVEfmt ".toByteArray())
+        wav.putInt(16).putShort(1).putShort(1).putInt(sampleRate).putInt(sampleRate * bytesPerSample)
+        wav.putShort(bytesPerSample.toShort()).putShort(16).put("data".toByteArray()).putInt(dataSize)
+        return File(audioFiles, "test-track.wav").apply { writeBytes(wav.array()) }
     }
 
     private fun tap(id: Int) {

@@ -52,7 +52,13 @@ import com.example.mysudoku.ui.components.durationLabel
 import com.example.mysudoku.ui.components.titleResource
 
 @Composable
-internal fun GameRoute(game: GameSession, theme: BoardTheme, viewModel: SudokuViewModel, onBack: () -> Unit) {
+internal fun GameRoute(
+    game: GameSession,
+    theme: BoardTheme,
+    viewModel: SudokuViewModel,
+    onBack: () -> Unit,
+    onStopSound: (() -> Unit)?,
+) {
     if (game.victory == null) {
         LifecycleResumeEffect(game.id) {
             viewModel.resumeClock(game.id)
@@ -89,6 +95,7 @@ internal fun GameRoute(game: GameSession, theme: BoardTheme, viewModel: SudokuVi
     }
     Column(Modifier.fillMaxSize()) {
         ScreenHeader(stringResource(game.puzzle.difficulty.titleResource), onBack) {
+            if (onStopSound != null) StopSoundButton(onStopSound)
             GameTime(maxOf(game.elapsedMillis, liveMillis ?: 0))
         }
         GameLayout(

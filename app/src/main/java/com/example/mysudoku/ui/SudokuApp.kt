@@ -20,12 +20,16 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.withResumed
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -33,7 +37,10 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.defaultPopTransitionSpec
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.AppAppearance
+import com.example.mysudoku.domain.BoardTheme
+import com.example.mysudoku.domain.GameMusic
 import com.example.mysudoku.ui.game.GameRoute
+import com.example.mysudoku.ui.game.HarleyAudioPlayer
 import com.example.mysudoku.ui.game.VictoryDialog
 import com.example.mysudoku.ui.home.HomeScreen
 import com.example.mysudoku.ui.home.NewGameSheet
@@ -51,7 +58,13 @@ import kotlinx.serialization.Serializable
 private val returnTransition = defaultPopTransitionSpec<NavKey>()
 
 @Composable
-internal fun SudokuApp(viewModel: SudokuViewModel, onDarkThemeChanged: (Boolean) -> Unit = {}) {
+internal fun SudokuApp(
+    viewModel: SudokuViewModel,
+    harleyAudioPlayer: HarleyAudioPlayer? = null,
+    onDarkThemeChanged: (Boolean) -> Unit = {},
+) {
+    val context = LocalContext.current.applicationContext
+    val audioPlayer = harleyAudioPlayer ?: remember(context) { HarleyAudioPlayer(context) }
     val observedState = viewModel.uiState.collectAsStateWithLifecycle()
     val darkTheme = when (observedState.value.player?.appearance ?: AppAppearance.SYSTEM) {
         AppAppearance.SYSTEM -> isSystemInDarkTheme()
@@ -59,11 +72,11 @@ internal fun SudokuApp(viewModel: SudokuViewModel, onDarkThemeChanged: (Boolean)
         AppAppearance.DARK -> true
     }
     LaunchedEffect(darkTheme, onDarkThemeChanged) { onDarkThemeChanged(darkTheme) }
-    MySudokuTheme(darkTheme) { SudokuAppContent(viewModel, observedState) }
+    MySudokuTheme(darkTheme) { SudokuAppContent(viewModel, observedState, audioPlayer) }
 }
 
 @Composable
-private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<SudokuUiState>) {
+private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<SudokuUiState>, audioPlayer: HarleyAudioPlayer) {
     val state = observedState.value
     val player = state.player
     val game = player?.game
@@ -72,6 +85,14 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
     val snackbar = remember { SnackbarHostState() }
     val saveError = stringResource(R.string.save_failed)
     val ready = state.newGame as? NewGameState.Ready
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    fun canPlayAudio(gameId: String): Boolean {
+        val current = viewModel.uiState.value
+        return backStack.last() == Play && current.newGame == NewGameState.Closed &&
+            current.player?.theme == BoardTheme.HARLEY && current.player.game?.id == gameId &&
+            lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+    }
 
     fun returnFrom(screen: NavKey) {
         if (backStack.size < 2 || backStack.last() != screen) return
@@ -87,12 +108,31 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onHomeShown() }
     }
 
+    LifecycleResumeEffect(audioPlayer) {
+        onPauseOrDispose { audioPlayer.stop() }
+    }
+
+    LaunchedEffect(destination, game?.id, player?.theme, state.newGame) {
+        if (game == null || !canPlayAudio(game.id)) audioPlayer.stop()
+    }
+
+    LaunchedEffect(audioPlayer, viewModel, backStack, lifecycle) {
+        viewModel.placementAudio.collect { (gameId, audio) ->
+            if (canPlayAudio(gameId)) {
+                if (audio.completedGroup) audioPlayer.revEngine()
+                audio.music?.let(audioPlayer::playMusic)
+            }
+        }
+    }
+
     LaunchedEffect(player != null, game?.id, game?.victory, ready, destination) {
         when {
             player != null && game == null && destination == Play -> returnFrom(Play)
-            ready != null && game?.id == ready.gameId -> {
+            ready != null && game?.id == ready.gameId -> lifecycle.withResumed {
+                if (viewModel.uiState.value.newGame != ready) return@withResumed
                 if (backStack.last() != Play) backStack.add(Play)
                 viewModel.onNewGameOpened(ready.gameId)
+                if (canPlayAudio(ready.gameId)) audioPlayer.playMusic(GameMusic.START)
             }
             game?.victory != null && destination == Home -> backStack.add(Play)
         }
@@ -137,6 +177,7 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
                                         theme = current.theme,
                                         viewModel = viewModel,
                                         onBack = { returnFrom(key) },
+                                        onStopSound = if (currentGame.victory == null && audioPlayer.isActive) audioPlayer::stop else null,
                                     )
                                 }
                                 Progress, Achievements -> ProgressScreen(current.progress, startOnAchievements = key == Achievements) {
@@ -165,6 +206,7 @@ private fun SudokuAppContent(viewModel: SudokuViewModel, observedState: State<Su
             playCelebration = state.celebrationGameId == game.id,
             onNewGame = { viewModel.openNewGame() },
             onHome = { returnFrom(Play) },
+            onStopSound = if (audioPlayer.isActive) audioPlayer::stop else null,
         )
     }
     if (state.newGame != NewGameState.Closed) NewGameSheet(state.newGame, state.newGameOptions, viewModel)

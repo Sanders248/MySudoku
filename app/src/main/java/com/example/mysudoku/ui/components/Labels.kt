@@ -38,6 +38,7 @@ internal val BoardTheme.titleResource: Int get() = when (this) {
     BoardTheme.SOLAR_SYSTEM -> R.string.board_theme_solar_system
     BoardTheme.FRUITS -> R.string.board_theme_fruits
     BoardTheme.INSTRUMENTS -> R.string.board_theme_instruments
+    BoardTheme.HARLEY -> R.string.board_theme_harley
 }
 
 @get:StringRes

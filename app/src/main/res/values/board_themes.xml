@@ -11,6 +11,7 @@
     <string name="board_theme_solar_system">Système solaire</string>
     <string name="board_theme_fruits">Fruits</string>
     <string name="board_theme_instruments">Instruments de musique</string>
+    <string name="board_theme_harley">Harley</string>
     <string name="cell_symbol">Ligne %1$d, colonne %2$d, %3$s</string>
     <string name="symbol_pawn">Pion</string>
     <string name="symbol_knight">Cavalier</string>
@@ -84,4 +85,13 @@
     <string name="symbol_accordion">Accordéon</string>
     <string name="symbol_banjo">Banjo</string>
     <string name="symbol_bell">Cloche</string>
+    <string name="symbol_harley_motorcycle">Moto Harley</string>
+    <string name="symbol_harley_wheel">Roue</string>
+    <string name="symbol_harley_exhaust">Pot d’échappement</string>
+    <string name="symbol_harley_mountain_road">Route de montagne</string>
+    <string name="symbol_harley_handlebar">Guidon</string>
+    <string name="symbol_harley_traffic_light">Feu rouge</string>
+    <string name="symbol_harley_shock">Amortisseur</string>
+    <string name="symbol_harley_gloves">Gants de moto</string>
+    <string name="symbol_harley_tank">Réservoir d’essence</string>
 </resources>

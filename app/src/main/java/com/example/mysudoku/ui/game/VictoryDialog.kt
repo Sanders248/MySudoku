@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,6 +53,7 @@ internal fun VictoryDialog(
     playCelebration: Boolean,
     onNewGame: () -> Unit,
     onHome: () -> Unit,
+    onStopSound: (() -> Unit)?,
 ) {
     val victory = checkNotNull(game.victory)
     val hasAchievements = victory.unlocked.isNotEmpty()
@@ -83,7 +85,10 @@ internal fun VictoryDialog(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    VictoryHero(game.id, victory.newRecord, hasAchievements, recordColors, progress)
+                    Box(Modifier.fillMaxWidth()) {
+                        VictoryHero(game.id, victory.newRecord, hasAchievements, recordColors, progress)
+                        if (onStopSound != null) StopSoundButton(onStopSound, Modifier.align(Alignment.TopEnd))
+                    }
                     Text(
                         text = stringResource(R.string.victory_title),
                         modifier = Modifier.semantics { heading() },

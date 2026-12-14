@@ -33,7 +33,8 @@ import com.example.mysudoku.domain.digitsIn
 @Composable
 internal fun boardSymbolName(theme: BoardTheme, digit: Int): String = when (theme) {
     BoardTheme.NUMBERS -> digit.toString()
-    BoardTheme.CHESS, BoardTheme.SOLAR_SYSTEM -> stringResource(illustrations.getValue(theme)[digit - 1].name)
+    BoardTheme.CHESS, BoardTheme.SOLAR_SYSTEM, BoardTheme.HARLEY ->
+        stringResource(illustrations.getValue(theme)[digit - 1].name)
     BoardTheme.SPORTS, BoardTheme.FLAGS, BoardTheme.FRUITS, BoardTheme.INSTRUMENTS ->
         stringResource(emoji.getValue(theme)[digit - 1].name)
     BoardTheme.SHAPES -> stringResource(swatches[digit - 1].shapeName)
@@ -55,7 +56,7 @@ internal fun BoardSymbol(
 ) {
     when (theme) {
         BoardTheme.NUMBERS -> Text(digit.toString(), modifier, color = tint, style = textStyle, maxLines = 1)
-        BoardTheme.CHESS, BoardTheme.SOLAR_SYSTEM -> Icon(
+        BoardTheme.CHESS, BoardTheme.SOLAR_SYSTEM, BoardTheme.HARLEY -> Icon(
             painter = painterResource(illustrations.getValue(theme)[digit - 1].drawable),
             contentDescription = null,
             modifier = modifier.size(size),
@@ -149,6 +150,17 @@ private val illustrations = mapOf(
         DrawableToken(R.drawable.board_planet_saturn, R.string.symbol_saturn),
         DrawableToken(R.drawable.board_planet_uranus, R.string.symbol_uranus),
         DrawableToken(R.drawable.board_planet_neptune, R.string.symbol_neptune),
+    ),
+    BoardTheme.HARLEY to listOf(
+        DrawableToken(R.drawable.board_harley_motorcycle, R.string.symbol_harley_motorcycle),
+        DrawableToken(R.drawable.board_harley_wheel, R.string.symbol_harley_wheel),
+        DrawableToken(R.drawable.board_harley_exhaust, R.string.symbol_harley_exhaust),
+        DrawableToken(R.drawable.board_harley_mountain_road, R.string.symbol_harley_mountain_road),
+        DrawableToken(R.drawable.board_harley_handlebar, R.string.symbol_harley_handlebar),
+        DrawableToken(R.drawable.board_harley_traffic_light, R.string.symbol_harley_traffic_light),
+        DrawableToken(R.drawable.board_harley_shock, R.string.symbol_harley_shock),
+        DrawableToken(R.drawable.board_harley_gloves, R.string.symbol_harley_gloves),
+        DrawableToken(R.drawable.board_harley_tank, R.string.symbol_harley_tank),
     ),
 )
 

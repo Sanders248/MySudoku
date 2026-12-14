@@ -6,7 +6,9 @@ import com.example.mysudoku.domain.AppAppearance
 import com.example.mysudoku.domain.BoardTheme
 import com.example.mysudoku.domain.Difficulty
 import com.example.mysudoku.domain.GameAids
+import com.example.mysudoku.domain.GameMusic
 import com.example.mysudoku.domain.GameSession
+import com.example.mysudoku.domain.PlacementAudio
 import com.example.mysudoku.domain.PlayerProgress
 import com.example.mysudoku.domain.Puzzle
 import com.example.mysudoku.domain.SudokuGrid
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -307,6 +310,54 @@ class GameRepositoryTest {
         val game = GameSession("test", Puzzle(Difficulty.MEDIUM, givens, solution)).enterDigit(1, 4)
         assertTrue(game.isIncorrect(1))
         assertEquals(4, game.board[1])
+    }
+
+    @Test
+    fun playsTheEngineWhenACorrectDigitCompletesARowColumnOrBox() = runBlocking {
+        val solution = gameWithOneEmptyCell().puzzle.solution
+        val otherEmptyCells = mapOf(
+            "row" to listOf(9, 10, 40, 50),
+            "column" to listOf(1, 2, 40, 50),
+            "box" to listOf(3, 27, 40, 50),
+        )
+        for ((group, emptyCells) in otherEmptyCells) {
+            val givens = emptyCells.fold(solution.withDigit(0, 0)) { board, cell -> board.withDigit(cell, 0) }
+            val game = GameSession(group, Puzzle(Difficulty.EASY, givens, solution))
+            withRepository(File(folder.root, "$group.json")) { repository ->
+                repository.replaceGame(expectedId = null, game, theme = BoardTheme.HARLEY)
+                assertNull(repository.enterDigit(game.id, 100, cell = 0, digit = 1))
+                assertEquals(PlacementAudio(completedGroup = true, music = null), repository.enterDigit(game.id, 200, 0, 5))
+                assertNull(repository.enterDigit(game.id, 300, cell = 0, digit = 5))
+                assertNull(repository.enterDigit(game.id, 400, cell = 0, digit = 0))
+                repository.selectTheme(BoardTheme.NUMBERS)
+                assertNull(repository.enterDigit(game.id, 500, cell = 0, digit = 5))
+            }
+        }
+    }
+
+    @Test
+    fun announcesTheFinalStretchOnceAndPlaysVictoryAfterReload() = runBlocking {
+        val save = File(folder.root, "harley.json")
+        val solution = gameWithOneEmptyCell().puzzle.solution
+        val givens = listOf(0, 1, 2, 9).fold(solution) { board, cell -> board.withDigit(cell, 0) }
+        val game = GameSession("harley", Puzzle(Difficulty.EASY, givens, solution))
+        withRepository(save) { repository ->
+            repository.replaceGame(expectedId = null, game, theme = BoardTheme.HARLEY)
+            assertNull(repository.enterDigit(game.id, 100, cell = 0, digit = 1))
+            assertEquals(PlacementAudio(completedGroup = false, music = GameMusic.FINAL_STRETCH), repository.enterDigit(game.id, 200, 0, 5))
+        }
+        withRepository(save) { repository ->
+            repository.play(game.id, 300, GameSession::undo)
+            assertNull(repository.enterDigit(game.id, 400, cell = 0, digit = 5))
+            repository.enterDigit(game.id, 500, cell = 1, digit = 3)
+            repository.enterDigit(game.id, 600, cell = 2, digit = 4)
+            val finish = repository.enterDigit(game.id, 700, cell = 9, digit = 6)
+            assertEquals(PlacementAudio(completedGroup = true, music = GameMusic.VICTORY), finish)
+            assertNull(repository.enterDigit(game.id, 800, cell = 9, digit = 6))
+            val saved = repository.data.first()
+            assertEquals(1, saved.progress.wins(BoardTheme.HARLEY))
+            assertTrue(Achievement.ThemeWins(BoardTheme.HARLEY, 1) in saved.game?.victory?.unlocked.orEmpty())
+        }
     }
 
     private fun gameWithOneEmptyCell(): GameSession {

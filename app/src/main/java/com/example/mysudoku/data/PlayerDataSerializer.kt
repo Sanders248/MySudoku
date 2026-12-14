@@ -24,7 +24,7 @@ import java.io.OutputStream
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-private const val FORMAT_VERSION = 9
+private const val FORMAT_VERSION = 10
 
 internal object PlayerDataSerializer : Serializer<PlayerData> {
     private val json = Json { encodeDefaults = true }
@@ -129,6 +129,7 @@ private data class SavedGame(
     val highlightRelatedCells: Boolean = true,
     val notes: Map<Int, Int> = emptyMap(),
     val usedHint: Boolean = false,
+    val finalStretchAnnounced: Boolean = false,
 ) {
     constructor(game: GameSession) : this(
         id = game.id,
@@ -144,6 +145,7 @@ private data class SavedGame(
         highlightRelatedCells = game.aids.highlightRelatedCells,
         notes = game.notes,
         usedHint = game.usedHint,
+        finalStretchAnnounced = game.finalStretchAnnounced,
     )
 
     fun toSession(): GameSession {
@@ -167,6 +169,7 @@ private data class SavedGame(
             ),
             notes = notes,
             usedHint = usedHint,
+            finalStretchAnnounced = finalStretchAnnounced,
         )
     }
 }
