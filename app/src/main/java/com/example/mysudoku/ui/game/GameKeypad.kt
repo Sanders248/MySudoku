@@ -19,6 +19,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -27,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.mysudoku.R
 import com.example.mysudoku.domain.BoardTheme
@@ -68,19 +73,32 @@ internal fun GameKeypad(
                         val enabled = canEnter && !showCompleted
                         val label = if (theme == BoardTheme.NUMBERS) null else boardSymbolName(theme, digit)
                         val swatch = if (theme == BoardTheme.COLORS) boardSwatchColor(digit) else null
+                        val completionBadge = if (showCompleted) {
+                            Modifier.completedDigitBadge(colors.onSurfaceVariant, colors.surface)
+                        } else Modifier
                         FilledTonalButton(
                             onClick = { onDigit(digit) },
                             enabled = enabled,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("digit_$digit")
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp).then(completionBadge)
+                                .testTag("digit_$digit")
                                 .semantics {
                                     if (showCompleted) stateDescription = completedDescription
                                     if (notesMode) selected = marked
                                     if (label != null) contentDescription = label
                                 },
                             shape = RoundedCornerShape(12.dp),
-                            border = if (marked) BorderStroke(2.dp, swatch?.let(::swatchInk) ?: colors.primary) else null,
+                            border = when {
+                                marked -> BorderStroke(2.dp, swatch?.let(::swatchInk) ?: colors.primary)
+                                showCompleted -> BorderStroke(1.dp, colors.outlineVariant)
+                                else -> null
+                            },
                             contentPadding = PaddingValues(horizontal = 0.dp),
                             colors = when {
+                                showCompleted -> ButtonDefaults.filledTonalButtonColors(
+                                    disabledContainerColor = swatch?.let { lerp(it, colors.surfaceContainerLow, 0.7f) }
+                                        ?: colors.surfaceContainerLow,
+                                    disabledContentColor = colors.onSurfaceVariant.copy(alpha = 0.52f),
+                                )
                                 swatch != null -> ButtonDefaults.filledTonalButtonColors(
                                     containerColor = swatch,
                                     disabledContainerColor = lerp(swatch, colors.surfaceContainerHigh, 0.8f),
@@ -89,17 +107,13 @@ internal fun GameKeypad(
                                     containerColor = colors.primaryContainer,
                                     contentColor = colors.onPrimaryContainer,
                                 )
-                                showCompleted -> ButtonDefaults.filledTonalButtonColors(
-                                    disabledContainerColor = colors.surfaceContainerHigh,
-                                    disabledContentColor = colors.onSurfaceVariant.copy(alpha = 0.72f),
-                                )
                                 else -> ButtonDefaults.filledTonalButtonColors()
                             },
                         ) {
                             if (swatch == null) {
                                 val symbolModifier = if (label == null) Modifier else Modifier.clearAndSetSemantics {}
                                 val dimmed = !enabled && theme != BoardTheme.NUMBERS && theme != BoardTheme.CHESS
-                                val alpha = if (showCompleted) 0.60f else 0.38f
+                                val alpha = if (showCompleted) 0.48f else 0.38f
                                 BoardSymbol(theme, digit, 26.dp, if (dimmed) symbolModifier.alpha(alpha) else symbolModifier)
                             }
                         }
@@ -121,4 +135,20 @@ internal fun GameKeypad(
             }
         }
     }
+}
+
+private fun Modifier.completedDigitBadge(container: Color, ink: Color): Modifier = drawWithContent {
+    drawContent()
+    val radius = 9.dp.toPx()
+    val inset = radius + 3.dp.toPx()
+    val x = if (layoutDirection == LayoutDirection.Ltr) size.width - inset else inset
+    val position = Offset(x, inset)
+    val reach = 3.5.dp.toPx()
+    val stroke = 2.dp.toPx()
+    val descending = Offset(reach, reach)
+    val ascending = Offset(reach, -reach)
+
+    drawCircle(container, radius, position)
+    drawLine(ink, position - descending, position + descending, stroke, StrokeCap.Round)
+    drawLine(ink, position - ascending, position + ascending, stroke, StrokeCap.Round)
 }
